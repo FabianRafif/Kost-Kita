@@ -1,0 +1,164 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { Heart, MapPin, Star, DoorOpen, ArrowLeftRight, Sparkles } from "lucide-react";
+import { cn, formatRupiah } from "@/lib/utils";
+import type { Property } from "@/types/database";
+
+const KOST_TYPE_LABEL: Record<string, string> = {
+  putra: "Kos Putra",
+  putri: "Kos Putri",
+  campur: "Kos Campur",
+  eksklusif: "Eksklusif",
+};
+
+interface KostCardProps {
+  property: Property;
+  isFavorited?: boolean;
+  isCompared?: boolean;
+  onToggleFavorite?: (propertyId: string) => void;
+  onToggleCompare?: (property: Property) => void;
+  accentColor?: string;
+}
+
+export function KostCard({
+  property,
+  isFavorited = false,
+  isCompared = false,
+  onToggleFavorite,
+  onToggleCompare,
+  accentColor,
+}: KostCardProps) {
+  const sortedImages = [...(property.property_images ?? [])].sort((a, b) => {
+    if (a.is_primary !== b.is_primary) return a.is_primary ? -1 : 1;
+    return a.sort_order - b.sort_order;
+  });
+  const coverImage = sortedImages[0]?.image_url;
+
+  return (
+    <div className="group flex flex-col overflow-hidden rounded-[22px] border border-slate-100 bg-white shadow-[0_6px_24px_rgba(15,23,42,0.05)] transition-all hover:-translate-y-0.5 hover:shadow-[0_14px_36px_rgba(15,91,255,0.10)]">
+      <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100">
+        <Link href={`/kos/${property.slug}`} className="block h-full w-full">
+          {coverImage ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={coverImage}
+              alt={property.title}
+              className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+            />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center bg-slate-100 text-xs text-slate-400">
+              Foto belum tersedia
+            </div>
+          )}
+        </Link>
+
+        {/* Top Badges (Reference style frosted pills) */}
+        <div className="absolute top-3 left-3 flex items-center gap-1.5">
+          <span
+            className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold text-white shadow-sm"
+            style={{ backgroundColor: accentColor || "#0F5BFF" }}
+          >
+            <span className="h-1.5 w-1.5 rounded-full bg-white" />
+            {KOST_TYPE_LABEL[property.kost_type] ?? property.kost_type}
+          </span>
+          <span
+            className={cn(
+              "rounded-full px-2.5 py-1 text-[11px] font-semibold backdrop-blur-md",
+              property.available_rooms > 0
+                ? "bg-white/95 text-emerald-700"
+                : "bg-slate-900/80 text-white"
+            )}
+          >
+            {property.available_rooms > 0
+              ? `Sisa ${property.available_rooms}`
+              : "Penuh"}
+          </span>
+        </div>
+
+        {/* Favorite & Compare Actions */}
+        <div className="absolute top-3 right-3 flex items-center gap-1.5">
+          {onToggleCompare && (
+            <button
+              type="button"
+              onClick={() => onToggleCompare(property)}
+              className={cn(
+                "flex h-8 w-8 items-center justify-center rounded-full bg-white/95 shadow-sm transition-colors cursor-pointer",
+                isCompared ? "text-[#0F5BFF] ring-2 ring-[#0F5BFF]" : "text-slate-500 hover:text-[#0F5BFF]"
+              )}
+              title="Bandingkan Kos"
+              aria-label="Bandingkan Kos"
+            >
+              <ArrowLeftRight className="h-3.5 w-3.5" />
+            </button>
+          )}
+          {onToggleFavorite && (
+            <button
+              type="button"
+              onClick={() => onToggleFavorite(property.id)}
+              className="flex h-8 w-8 items-center justify-center rounded-full bg-white/95 shadow-sm transition-colors cursor-pointer"
+              title="Simpan Favorit"
+              aria-label="Simpan Favorit"
+            >
+              <Heart
+                className={cn(
+                  "h-4 w-4 transition-colors",
+                  isFavorited ? "fill-red-500 text-red-500" : "text-slate-600"
+                )}
+              />
+            </button>
+          )}
+        </div>
+      </div>
+
+      <Link href={`/kos/${property.slug}`} className="flex flex-1 flex-col justify-between p-4 space-y-3">
+        <div className="space-y-1.5">
+          {/* Price + Rating row (Reference style) */}
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-base font-extrabold text-[#0F5BFF]">
+              {property.min_price > 0 ? formatRupiah(property.min_price) : "Hubungi Pemilik"}
+              {property.min_price > 0 && (
+                <span className="text-xs font-medium text-slate-400"> /bln</span>
+              )}
+            </p>
+            {Number(property.avg_rating) > 0 && (
+              <div className="flex items-center gap-1 text-xs font-semibold text-slate-700 shrink-0">
+                <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                <span>{Number(property.avg_rating).toFixed(1)}</span>
+              </div>
+            )}
+          </div>
+
+          <h3 className="text-sm sm:text-base font-bold text-slate-900 line-clamp-1">
+            {property.title}
+          </h3>
+
+          <div className="flex items-center gap-1 text-xs text-slate-500">
+            <MapPin className="h-3.5 w-3.5 text-[#0F5BFF] shrink-0" />
+            <span className="line-clamp-1">
+              {[property.district, property.city].filter(Boolean).join(", ")}
+            </span>
+          </div>
+        </div>
+
+        {/* Spec / Facility Chips */}
+        <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-3">
+          <span className="inline-flex items-center gap-1 rounded-lg bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-600">
+            <DoorOpen className="h-3 w-3 text-[#0F5BFF]" />
+            {property.total_rooms} Kamar
+          </span>
+          {(property.property_facilities ?? []).slice(0, 2).map((pf) => (
+            <span
+              key={pf.facilities.id}
+              className="inline-flex items-center gap-1 rounded-lg bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-600"
+            >
+              <Sparkles className="h-3 w-3 text-slate-400" />
+              {pf.facilities.name}
+            </span>
+          ))}
+        </div>
+      </Link>
+    </div>
+  );
+}

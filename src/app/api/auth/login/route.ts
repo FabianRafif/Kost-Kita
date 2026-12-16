@@ -1,0 +1,60 @@
+import { NextResponse } from "next/server";
+import bcrypt from "bcryptjs";
+import { queryOne } from "@/lib/db/mysql";
+import { SESSION_COOKIE_NAME, signSessionToken } from "@/lib/auth/jwt";
+import { loginSchema } from "@/lib/validation/schemas";
+import type { AppRole } from "@/types/database";
+
+export async function POST(req: Request) {
+  try {
+    const body = await req.json();
+    const parsed = loginSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message ?? "Data login tidak valid" },
+        { status: 400 }
+      );
+    }
+
+    const email = parsed.data.email.trim().toLowerCase();
+    const user = await queryOne<{ id: string; email: string; password_hash: string }>(
+      "SELECT id, email, password_hash FROM users WHERE email = ? LIMIT 1",
+      [email]
+    );
+
+    if (!user) {
+      return NextResponse.json({ error: "Email atau password salah." }, { status: 401 });
+    }
+
+    const valid = await bcrypt.compare(parsed.data.password, user.password_hash);
+    if (!valid) {
+      return NextResponse.json({ error: "Email atau password salah." }, { status: 401 });
+    }
+
+    const roleRow = await queryOne<{ role: AppRole }>(
+      "SELECT role FROM user_roles WHERE user_id = ? LIMIT 1",
+      [user.id]
+    );
+    const role: AppRole = roleRow?.role ?? "public";
+
+    const token = await signSessionToken({
+      userId: user.id,
+      email: user.email,
+      role,
+    });
+
+    const res = NextResponse.json({ ok: true, role });
+    res.cookies.set(SESSION_COOKIE_NAME, token, {
+      httpOnly: true,
+      sameSite: "lax",
+      path: "/",
+      maxAge: 60 * 60 * 24 * 7,
+      secure: process.env.NODE_ENV === "production",
+    });
+
+    return res;
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Terjadi kesalahan server";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}
