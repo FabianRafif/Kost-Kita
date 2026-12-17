@@ -1,12 +1,31 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { LogOut, User } from "lucide-react";
+import QRCode from "qrcode";
+import { LogOut, User, Calendar, Building2, XCircle, QrCode, ExternalLink } from "lucide-react";
+import { formatDateID, formatRupiah } from "@/lib/utils";
 import { MarketplaceNav } from "@/components/marketplace/marketplace-nav";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/components/ui/toast";
+
+interface UserBookingRow {
+  id: string;
+  property_title: string;
+  property_slug: string;
+  property_city: string;
+  room_name: string;
+  monthly_price: number;
+  qr_token: string | null;
+  business_name: string;
+  start_date: string;
+  duration_type: "bulanan" | "tahunan";
+  duration_count: number;
+  status: "pending" | "approved" | "rejected" | "cancelled";
+}
 
 export default function ProfilPage() {
   const router = useRouter();
@@ -17,8 +36,29 @@ export default function ProfilPage() {
   const [city, setCity] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [role, setRole] = React.useState<string>("public");
+  const [bookings, setBookings] = React.useState<UserBookingRow[]>([]);
+  const [qrImages, setQrImages] = React.useState<Record<string, string>>({});
   const [loading, setLoading] = React.useState(true);
   const [saving, setSaving] = React.useState(false);
+
+  const loadBookings = React.useCallback(async () => {
+    const bRes = await fetch("/api/bookings");
+    if (bRes.ok) {
+      const bData = await bRes.json();
+      const list: UserBookingRow[] = bData.bookings ?? [];
+      setBookings(list);
+      const qrs: Record<string, string> = {};
+      for (const b of list) {
+        if (b.status === "approved" && b.qr_token) {
+          qrs[b.id] = await QRCode.toDataURL(`${window.location.origin}/tagihan/${b.qr_token}`, {
+            width: 220,
+            margin: 1,
+          });
+        }
+      }
+      setQrImages(qrs);
+    }
+  }, []);
 
   React.useEffect(() => {
     const load = async () => {
@@ -36,10 +76,11 @@ export default function ProfilPage() {
         setPhone(user.profile.phone ?? "");
         setCity(user.profile.city ?? "");
       }
+      await loadBookings();
       setLoading(false);
     };
     void load();
-  }, [router]);
+  }, [router, loadBookings]);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -60,6 +101,17 @@ export default function ProfilPage() {
     }
   };
 
+  const handleCancelBooking = async (id: string) => {
+    const res = await fetch("/api/bookings", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, status: "cancelled" }),
+    });
+    if (!res.ok) return;
+    toast({ title: "Pengajuan sewa dibatalkan", type: "info" });
+    void loadBookings();
+  };
+
   const handleLogout = async () => {
     await fetch("/api/auth/logout", { method: "POST" });
     router.push("/");
@@ -67,18 +119,19 @@ export default function ProfilPage() {
   };
 
   return (
-    <div className="min-h-screen bg-zinc-50 pb-24">
+    <div className="min-h-screen bg-[#F8FAFC] pb-28">
       <MarketplaceNav userRole={role} isLoggedIn />
-      <main className="mx-auto max-w-xl px-4 sm:px-6 py-8">
-        <div className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm space-y-6">
+      <main className="mx-auto max-w-4xl px-4 sm:px-6 py-8 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Profile Card */}
+        <div className="lg:col-span-5 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm space-y-6">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-zinc-900 text-white">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#0F5BFF] text-white">
                 <User className="h-6 w-6" />
               </div>
               <div>
-                <h1 className="text-lg font-bold text-zinc-900">Profil Akun</h1>
-                <p className="text-xs text-zinc-500">{email}</p>
+                <h1 className="text-lg font-bold text-slate-900">Profil Akun</h1>
+                <p className="text-xs text-slate-500">{email}</p>
               </div>
             </div>
             <Button variant="outline" size="sm" onClick={handleLogout} className="gap-1.5">
@@ -88,7 +141,7 @@ export default function ProfilPage() {
           </div>
 
           {loading ? (
-            <p className="text-sm text-zinc-500">Memuat profil...</p>
+            <p className="text-sm text-slate-500">Memuat profil...</p>
           ) : (
             <form onSubmit={handleSave} className="space-y-4">
               <Input
@@ -103,14 +156,126 @@ export default function ProfilPage() {
                 onChange={(e) => setPhone(e.target.value)}
               />
               <Input
-                label="Kota Domisili"
+                label="Kota"
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
               />
               <Button type="submit" className="w-full" isLoading={saving}>
-                Simpan Perubahan
+                Simpan Profil
               </Button>
             </form>
+          )}
+        </div>
+
+        {/* User Booking Schedule & Calendar */}
+        <div className="lg:col-span-7 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm space-y-5">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+                <Calendar className="h-5 w-5 text-[#0F5BFF]" />
+                Kalender &amp; Pengajuan Sewa Saya
+              </h2>
+              <p className="text-xs text-slate-500">
+                Jadwal tanggal mulai masuk kos dan status persetujuan pemilik.
+              </p>
+            </div>
+          </div>
+
+          {bookings.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-200 p-6 text-center space-y-2">
+              <Building2 className="h-6 w-6 text-slate-400 mx-auto" />
+              <p className="text-sm font-medium text-slate-700">Belum ada pengajuan sewa</p>
+              <p className="text-xs text-slate-500">
+                Buka halaman detail kos lalu klik &ldquo;Ajukan Sewa Kamar&rdquo; untuk memilih tanggal masuk.
+              </p>
+              <Link href="/">
+                <Button size="sm" variant="outline" className="mt-2">
+                  Cari Kos Sekarang
+                </Button>
+              </Link>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {bookings.map((b) => (
+                <div
+                  key={b.id}
+                  className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Link
+                        href={`/kos/${b.property_slug}`}
+                        className="text-sm font-bold text-slate-900 hover:text-[#0F5BFF]"
+                      >
+                        {b.property_title}
+                      </Link>
+                      <Badge
+                        variant={
+                          b.status === "approved"
+                            ? "success"
+                            : b.status === "pending"
+                            ? "warning"
+                            : "outline"
+                        }
+                      >
+                        {b.status === "approved"
+                          ? "Diterima"
+                          : b.status === "pending"
+                          ? "Menunggu Konfirmasi"
+                          : b.status === "rejected"
+                          ? "Ditolak"
+                          : "Dibatalkan"}
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-slate-600">
+                      Kamar: <strong>{b.room_name}</strong> · {formatRupiah(b.monthly_price)}/bln
+                    </p>
+                    <p className="text-xs font-semibold text-[#0F5BFF]">
+                      Jadwal Masuk: {formatDateID(b.start_date)} ({b.duration_count}{" "}
+                      {b.duration_type === "tahunan" ? "tahun" : "bulan"})
+                    </p>
+                  </div>
+
+                  {b.status === "pending" && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => void handleCancelBooking(b.id)}
+                      className="shrink-0"
+                    >
+                      <XCircle className="h-3.5 w-3.5" />
+                      Batalkan
+                    </Button>
+                  )}
+
+                  {b.status === "approved" && b.qr_token && (
+                    <div className="flex items-center gap-3 shrink-0 rounded-2xl border border-blue-100 bg-white p-2.5">
+                      {qrImages[b.id] && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={qrImages[b.id]}
+                          alt={`QR ${b.room_name}`}
+                          className="h-16 w-16 rounded-lg border border-slate-100"
+                        />
+                      )}
+                      <div className="space-y-1">
+                        <p className="text-[11px] font-bold text-slate-800 flex items-center gap-1">
+                          <QrCode className="h-3 w-3 text-[#0F5BFF]" />
+                          QR Pembayaran Kamar
+                        </p>
+                        <Link
+                          href={`/tagihan/${b.qr_token}`}
+                          className="inline-flex items-center gap-1 rounded-full bg-[#0F5BFF] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[#0B49D1]"
+                        >
+                          Buka Tagihan QR
+                          <ExternalLink className="h-3 w-3" />
+                        </Link>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
           )}
         </div>
       </main>

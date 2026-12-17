@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Check, Lock, Sparkles } from "lucide-react";
+import { Check, Lock, Award } from "lucide-react";
 import { cn, formatDateID, formatRupiah } from "@/lib/utils";
 import type { BillingCycle, Package, Subscription } from "@/types/database";
 import { Button } from "@/components/ui/button";
@@ -107,7 +107,7 @@ export default function MitraLanggananPage() {
         <Card className="p-5 border-emerald-200 bg-emerald-50/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-emerald-700" />
+              <Award className="h-4 w-4 text-emerald-700" />
               <span className="text-sm font-bold text-emerald-950">
                 Langganan Aktif: Paket {activeSub.packages?.name}
               </span>

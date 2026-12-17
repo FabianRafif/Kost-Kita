@@ -18,7 +18,7 @@ export function MarketplaceNav({
 }) {
   const pathname = usePathname();
   const dashboardHref =
-    userRole === "super_admin" ? "/admin" : userRole === "mitra" ? "/mitra" : "/mitra/daftar";
+    userRole === "super_admin" ? "/admin" : userRole === "mitra" ? "/mitra" : "/register";
 
   return (
     <>

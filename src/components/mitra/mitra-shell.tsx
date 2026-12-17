@@ -14,6 +14,8 @@ import {
   CreditCard,
   QrCode,
   Receipt,
+  UserCheck,
+  Wallet,
   Bell,
   Settings,
   LogOut,
@@ -28,7 +30,9 @@ const MITRA_NAV = [
   { href: "/mitra/brand", label: "Brand Saya", icon: Palette },
   { href: "/mitra/properti", label: "Properti Saya", icon: Building2 },
   { href: "/mitra/kamar", label: "Data Kamar", icon: DoorOpen },
+  { href: "/mitra/penghuni", label: "Penghuni & Booking", icon: UserCheck },
   { href: "/mitra/tagihan", label: "Tagihan & QR Kamar", icon: Receipt },
+  { href: "/mitra/keuangan", label: "Laporan Keuangan", icon: Wallet },
   { href: "/mitra/galeri", label: "Galeri Foto", icon: Images },
   { href: "/mitra/penyewa", label: "Calon Penyewa", icon: Users },
   { href: "/mitra/statistik", label: "Statistik", icon: BarChart3 },
@@ -60,8 +64,8 @@ export function MitraShell({
   };
 
   const navContent = (
-    <div className="flex h-full flex-col justify-between p-4">
-      <div className="space-y-6">
+    <div className="flex min-h-full flex-col justify-between gap-4 p-4">
+      <div className="space-y-4">
         <div className="flex items-center justify-between px-2">
           <Link href="/mitra" className="flex items-center gap-2.5">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -84,7 +88,7 @@ export function MitraShell({
           </button>
         </div>
 
-        <nav className="space-y-1">
+        <nav className="space-y-0.5">
           {MITRA_NAV.map((item) => {
             const Icon = item.icon;
             const active =
@@ -155,9 +159,9 @@ export function MitraShell({
   );
 
   return (
-    <div className="min-h-screen bg-zinc-50 flex">
+    <div className="min-h-screen bg-zinc-50">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:block w-64 shrink-0 border-r border-zinc-200 bg-white sticky top-0 h-screen overflow-y-auto">
+      <aside className="hidden lg:block fixed inset-y-0 left-0 z-30 w-64 border-r border-zinc-200 bg-white overflow-y-auto">
         {navContent}
       </aside>
 
@@ -172,7 +176,7 @@ export function MitraShell({
       )}
 
       {/* Main Content */}
-      <div className="flex-1 min-w-0 flex flex-col">
+      <div className="lg:pl-64 min-w-0 flex flex-col min-h-screen">
         <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-zinc-200 bg-white/95 backdrop-blur-sm px-4 lg:hidden">
           <button
             type="button"

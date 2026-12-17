@@ -150,16 +150,21 @@ export default function AdminPenggunaPage() {
                         {formatDateID(u.created_at)}
                       </td>
                       <td className="p-4">
-                        <Select
-                          value={u.role}
-                          disabled={isSelf}
-                          onChange={(e) => void handleRoleChange(u.id, e.target.value)}
-                          className="h-9 text-xs w-36"
+                        <Badge
+                          variant={
+                            u.role === "super_admin"
+                              ? "success"
+                              : u.role === "mitra"
+                              ? "warning"
+                              : "outline"
+                          }
                         >
-                          <option value="public">User (Public)</option>
-                          <option value="mitra">Mitra</option>
-                          <option value="super_admin">Super Admin</option>
-                        </Select>
+                          {u.role === "super_admin"
+                            ? "Super Admin"
+                            : u.role === "mitra"
+                            ? "Mitra"
+                            : "User (Public)"}
+                        </Badge>
                       </td>
                       <td className="p-4 text-right">
                         <Button

@@ -17,13 +17,17 @@ import {
   Bath,
   Maximize2,
   ShieldAlert,
+  Share2,
+  ShieldCheck,
+  CalendarDays,
+  Flag,
 } from "lucide-react";
 import { buildWhatsAppUrl, cn, formatRupiah } from "@/lib/utils";
 import type { Property, PropertyBrand, Room } from "@/types/database";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Modal } from "@/components/ui/modal";
-import { Input, Textarea } from "@/components/ui/input";
+import { Input, Select, Textarea } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 
 interface PropertyDetailClientProps {
@@ -49,6 +53,7 @@ export function PropertyDetailClient({
   const [isFavorited, setIsFavorited] = React.useState(initialIsFavorited);
   const [activePhotoIndex, setActivePhotoIndex] = React.useState(0);
   const [expandedDesc, setExpandedDesc] = React.useState(false);
+  const [activeTab, setActiveTab] = React.useState<"tentang" | "fasilitas" | "kamar" | "lokasi">("tentang");
   const [frameSize, setFrameSize] = React.useState<{ width: number; height: number } | null>(null);
   const carouselRef = React.useRef<HTMLDivElement | null>(null);
   const imgRefs = React.useRef<(HTMLImageElement | null)[]>([]);
@@ -110,6 +115,95 @@ export function PropertyDetailClient({
   const [senderWhatsapp, setSenderWhatsapp] = React.useState("");
   const [message, setMessage] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
+
+  // Booking Modal (Ajukan Sewa Langsung)
+  const [bookingOpen, setBookingOpen] = React.useState(false);
+  const [bookingRoomId, setBookingRoomId] = React.useState(initialRooms[0]?.id ?? "");
+  const [bookingStartDate, setBookingStartDate] = React.useState(
+    new Date(Date.now() + 86400000).toISOString().slice(0, 10)
+  );
+  const [bookingDurationType, setBookingDurationType] = React.useState<"bulanan" | "tahunan">("bulanan");
+  const [bookingDurationCount, setBookingDurationCount] = React.useState("1");
+  const [bookingName, setBookingName] = React.useState("");
+  const [bookingWa, setBookingWa] = React.useState("");
+  const [bookingNotes, setBookingNotes] = React.useState("");
+  const [submittingBooking, setSubmittingBooking] = React.useState(false);
+
+  // Report Modal (Laporkan Kos)
+  const [reportOpen, setReportOpen] = React.useState(false);
+  const [reportReason, setReportReason] = React.useState("Informasi atau harga tidak akurat");
+  const [reportDetails, setReportDetails] = React.useState("");
+  const [submittingReport, setSubmittingReport] = React.useState(false);
+
+  const openBookingModal = (room?: Room) => {
+    if (room) setBookingRoomId(room.id);
+    else if (!bookingRoomId && rooms[0]) setBookingRoomId(rooms[0].id);
+    setBookingOpen(true);
+  };
+
+  const handleSendBooking = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmittingBooking(true);
+    try {
+      const res = await fetch("/api/bookings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          property_id: property.id,
+          room_id: bookingRoomId,
+          applicant_name: bookingName,
+          applicant_whatsapp: bookingWa,
+          start_date: bookingStartDate,
+          duration_type: bookingDurationType,
+          duration_count: Number(bookingDurationCount),
+          notes: bookingNotes,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast({ title: "Gagal mengirim pengajuan", description: data.error, type: "error" });
+        return;
+      }
+      setBookingOpen(false);
+      setBookingNotes("");
+      toast({
+        title: "Pengajuan sewa terkirim!",
+        description: "Pemilik kos akan meninjau pengajuanmu. Cek jadwal di halaman Profil.",
+        type: "success",
+      });
+    } finally {
+      setSubmittingBooking(false);
+    }
+  };
+
+  const handleSendReport = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmittingReport(true);
+    try {
+      const res = await fetch("/api/reports", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          property_id: property.id,
+          reason: reportReason,
+          details: reportDetails,
+        }),
+      });
+      if (!res.ok) {
+        toast({ title: "Gagal mengirim laporan", type: "error" });
+        return;
+      }
+      setReportOpen(false);
+      setReportDetails("");
+      toast({
+        title: "Laporan diterima",
+        description: "Tim Super Admin akan segera meninjau laporan kamu.",
+        type: "success",
+      });
+    } finally {
+      setSubmittingReport(false);
+    }
+  };
 
   const allPhotos = React.useMemo(() => {
     const propImgs = (property.property_images ?? []).map((i) => i.image_url);
@@ -196,14 +290,23 @@ export function PropertyDetailClient({
     }
   };
 
-  const accent = brand?.primary_color || "#18181B";
+  const handleShare = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      toast({ title: "Link kos disalin", description: "Siap dibagikan ke teman!", type: "success" });
+    } catch {
+      // ignore
+    }
+  };
+
+  const accent = brand?.primary_color || "#0F5BFF";
 
   return (
-    <div className="min-h-screen bg-zinc-50 pb-28">
+    <div className="min-h-screen bg-[#F8FAFC] pb-28 lg:pb-14">
       {/* Top Hero Image Carousel (Swipeable + frame hugs exact client photo aspect ratio) */}
-      <div className="relative mx-auto max-w-5xl">
+      <div className="relative mx-auto max-w-6xl sm:pt-4 sm:px-6">
         <div
-          className="relative mx-auto w-full overflow-hidden bg-zinc-100 sm:rounded-b-3xl transition-[width,height] duration-300"
+          className="relative mx-auto w-full overflow-hidden bg-slate-100 sm:rounded-3xl shadow-sm transition-[width,height] duration-300"
           style={
             frameSize
               ? { width: `${frameSize.width}px`, height: `${frameSize.height}px`, maxWidth: "100%" }
@@ -300,24 +403,38 @@ export function PropertyDetailClient({
             >
               <ArrowLeft className="h-5 w-5" />
             </button>
-            <button
-              type="button"
-              onClick={handleToggleFavorite}
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-white/95 text-zinc-900 shadow-md hover:bg-white cursor-pointer"
-              aria-label="Favorit"
-            >
-              <Heart
-                className={cn(
-                  "h-5 w-5",
-                  isFavorited ? "fill-red-500 text-red-500" : "text-zinc-700"
-                )}
-              />
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void handleShare()}
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-white/95 text-slate-900 shadow-md hover:bg-white cursor-pointer"
+                aria-label="Bagikan"
+              >
+                <Share2 className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={handleToggleFavorite}
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-white/95 text-slate-900 shadow-md hover:bg-white cursor-pointer"
+                aria-label="Favorit"
+              >
+                <Heart
+                  className={cn(
+                    "h-5 w-5",
+                    isFavorited ? "fill-red-500 text-red-500" : "text-slate-700"
+                  )}
+                />
+              </button>
+            </div>
           </div>
         </div>
+      </div>
 
-        {/* Overlapping White Sheet (Matches reference detail screen) */}
-        <div className="relative -mt-6 rounded-t-3xl bg-white px-5 pt-6 pb-10 shadow-sm sm:mx-4 sm:rounded-3xl sm:border sm:border-zinc-100">
+      {/* 2-Column Content + Sticky Booking Sidebar */}
+      <div className="mx-auto max-w-6xl px-4 sm:px-6 -mt-5 sm:mt-6 relative z-10">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Left Main Content */}
+          <div className="lg:col-span-8 rounded-3xl bg-white p-5 sm:p-7 shadow-[0_8px_30px_rgba(15,23,42,0.05)] border border-slate-100">
           {/* Brand Chip */}
           {brand && (
             <Link
@@ -385,8 +502,54 @@ export function PropertyDetailClient({
             </div>
           )}
 
+          {/* 3-Box Key Highlights (Matches Reference Spec Strip) */}
+          <div className="mt-5 grid grid-cols-3 gap-2.5">
+            <div className="rounded-2xl bg-slate-50 border border-slate-100 p-3 text-center sm:text-left">
+              <p className="text-[11px] text-slate-400 font-medium">Tipe Kos</p>
+              <p className="mt-0.5 text-xs sm:text-sm font-bold text-slate-900 capitalize">
+                {property.kost_type}
+              </p>
+            </div>
+            <div className="rounded-2xl bg-slate-50 border border-slate-100 p-3 text-center sm:text-left">
+              <p className="text-[11px] text-slate-400 font-medium">Ketersediaan</p>
+              <p className="mt-0.5 text-xs sm:text-sm font-bold text-slate-900">
+                {property.available_rooms} / {property.total_rooms} Kamar
+              </p>
+            </div>
+            <div className="rounded-2xl bg-slate-50 border border-slate-100 p-3 text-center sm:text-left">
+              <p className="text-[11px] text-slate-400 font-medium">Pembayaran</p>
+              <p className="mt-0.5 text-xs sm:text-sm font-bold text-slate-900 capitalize">
+                {property.payment_scheme}
+              </p>
+            </div>
+          </div>
+
+          {/* Section Jump Tabs */}
+          <div className="mt-6 flex items-center gap-6 border-b border-slate-100 text-sm font-semibold overflow-x-auto no-scrollbar">
+            {[
+              { id: "tentang", label: "Tentang", href: "#tentang-kos" },
+              { id: "fasilitas", label: "Fasilitas", href: "#fasilitas-kos" },
+              { id: "kamar", label: `Kamar (${rooms.length})`, href: "#pilihan-kamar" },
+              { id: "lokasi", label: "Lokasi", href: "#lokasi-kos" },
+            ].map((tab) => (
+              <a
+                key={tab.id}
+                href={tab.href}
+                onClick={() => setActiveTab(tab.id as typeof activeTab)}
+                className={cn(
+                  "pb-3 border-b-2 transition-colors whitespace-nowrap",
+                  activeTab === tab.id
+                    ? "border-[#0F5BFF] text-[#0F5BFF]"
+                    : "border-transparent text-slate-500 hover:text-slate-900"
+                )}
+              >
+                {tab.label}
+              </a>
+            ))}
+          </div>
+
           {/* Description */}
-          <div className="mt-6 space-y-2 border-t border-zinc-100 pt-5">
+          <div id="tentang-kos" className="mt-5 space-y-2">
             <h2 className="text-base font-bold text-zinc-900">Tentang Kos</h2>
             <p className={cn("text-sm text-zinc-600 leading-relaxed whitespace-pre-line", !expandedDesc && "line-clamp-3")}>
               {property.description}
@@ -404,7 +567,7 @@ export function PropertyDetailClient({
 
           {/* Facilities */}
           {property.property_facilities && property.property_facilities.length > 0 && (
-            <div className="mt-6 space-y-3 border-t border-zinc-100 pt-5">
+            <div id="fasilitas-kos" className="mt-6 space-y-3 border-t border-slate-100 pt-5">
               <h2 className="text-base font-bold text-zinc-900">Fasilitas Umum</h2>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                 {property.property_facilities.map((pf) => (
@@ -421,7 +584,7 @@ export function PropertyDetailClient({
           )}
 
           {/* Room List (Live Synced!) */}
-          <div className="mt-6 space-y-3 border-t border-zinc-100 pt-5">
+          <div id="pilihan-kamar" className="mt-6 space-y-3 border-t border-slate-100 pt-5">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-bold text-zinc-900">Pilihan Kamar ({rooms.length})</h2>
               <span className="text-xs text-zinc-500">Ketersediaan realtime</span>
@@ -512,9 +675,9 @@ export function PropertyDetailClient({
           )}
 
           {/* Location Map Link */}
-          <div className="mt-6 space-y-2 border-t border-zinc-100 pt-5">
-            <h2 className="text-base font-bold text-zinc-900">Lokasi</h2>
-            <p className="text-sm text-zinc-600">
+          <div id="lokasi-kos" className="mt-6 space-y-2 border-t border-slate-100 pt-5">
+            <h2 className="text-base font-bold text-slate-900">Lokasi</h2>
+            <p className="text-sm text-slate-600">
               {property.address}, {property.district}, {property.city} {property.province}
             </p>
             <a
@@ -527,17 +690,103 @@ export function PropertyDetailClient({
               }
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-2xl border border-zinc-200 px-4 py-2 text-xs font-semibold text-zinc-800 hover:bg-zinc-50"
+              className="inline-flex items-center gap-2 rounded-2xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50"
             >
-              <MapPin className="h-4 w-4" />
+              <MapPin className="h-4 w-4 text-[#0F5BFF]" />
               Buka di Google Maps
             </a>
           </div>
+
+          <div className="mt-6 border-t border-slate-100 pt-4 flex items-center justify-between">
+            <p className="text-xs text-slate-400">Menemukan info tidak sesuai?</p>
+            <button
+              type="button"
+              onClick={() => setReportOpen(true)}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-600 hover:underline cursor-pointer"
+            >
+              <Flag className="h-3.5 w-3.5" />
+              Laporkan Kos
+            </button>
+          </div>
+          </div>
+
+          {/* Right Desktop Sticky Booking / Inquiry Card */}
+          <aside className="hidden lg:block lg:col-span-4 sticky top-6">
+            <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-[0_16px_45px_rgba(15,23,42,0.08)] space-y-5">
+              <div>
+                <p className="text-xs font-medium text-slate-400">Harga sewa mulai dari</p>
+                <p className="mt-1 text-2xl font-extrabold text-[#0F5BFF]">
+                  {property.min_price > 0 ? formatRupiah(property.min_price) : "Hubungi Pemilik"}
+                  {property.min_price > 0 && (
+                    <span className="text-sm font-normal text-slate-500"> /bulan</span>
+                  )}
+                </p>
+              </div>
+
+              <div className="rounded-2xl bg-slate-50 p-4 space-y-2 text-xs text-slate-600">
+                <div className="flex items-center justify-between">
+                  <span>Status Kamar</span>
+                  <span className="font-bold text-slate-900">
+                    {property.available_rooms > 0
+                      ? `${property.available_rooms} Kamar Tersedia`
+                      : "Saat Ini Penuh"}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span>Skema Bayar</span>
+                  <span className="font-bold text-slate-900 capitalize">{property.payment_scheme}</span>
+                </div>
+              </div>
+
+              <div className="space-y-2.5">
+                <Button
+                  size="lg"
+                  style={{ backgroundColor: accent }}
+                  onClick={() => openBookingModal()}
+                  disabled={rooms.length === 0}
+                  className="w-full gap-2 rounded-full shadow-md shadow-blue-500/25"
+                >
+                  <CalendarDays className="h-4 w-4" />
+                  Ajukan Sewa Kamar
+                </Button>
+                <Button
+                  size="lg"
+                  variant="outline"
+                  onClick={() => openWhatsAppInquiry()}
+                  className="w-full gap-2 rounded-full"
+                >
+                  <MessageCircle className="h-4 w-4" />
+                  Chat Pemilik via WA
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => void handleShare()}
+                  className="w-full gap-2 rounded-full text-slate-600"
+                >
+                  <Share2 className="h-4 w-4" />
+                  Bagikan Link Kos
+                </Button>
+              </div>
+
+              <div className="border-t border-slate-100 pt-4 space-y-2 text-xs text-slate-500">
+                <p className="flex items-center gap-2">
+                  <ShieldCheck className="h-4 w-4 text-emerald-500 shrink-0" />
+                  Terhubung langsung ke pemilik kos
+                </p>
+                <p className="flex items-center gap-2">
+                  <CalendarDays className="h-4 w-4 text-[#0F5BFF] shrink-0" />
+                  Bisa tanya jadwal survei lokasi
+                </p>
+              </div>
+            </div>
+          </aside>
         </div>
       </div>
 
-      {/* Sticky Bottom Action Bar (Matches House Rental Mobile App Design) */}
-      <div className="fixed bottom-0 left-0 right-0 z-30 border-t border-zinc-200 bg-white/95 backdrop-blur-md px-4 py-3">
+      {/* Sticky Bottom Action Bar (Mobile & Tablet) */}
+      <div className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur-md px-4 py-3 lg:hidden">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4">
           <div>
             <p className="text-xs text-slate-500">Harga mulai</p>
@@ -548,15 +797,26 @@ export function PropertyDetailClient({
               )}
             </p>
           </div>
-          <Button
-            size="lg"
-            style={{ backgroundColor: brand?.primary_color || "#0F5BFF" }}
-            onClick={() => openWhatsAppInquiry()}
-            className="gap-2 rounded-full px-6 shadow-md shadow-blue-500/25"
-          >
-            <MessageCircle className="h-4 w-4" />
-            Hubungi via WhatsApp
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => openWhatsAppInquiry()}
+              className="rounded-full"
+            >
+              <MessageCircle className="h-4 w-4" />
+            </Button>
+            <Button
+              size="lg"
+              style={{ backgroundColor: brand?.primary_color || "#0F5BFF" }}
+              onClick={() => openBookingModal()}
+              disabled={rooms.length === 0}
+              className="gap-2 rounded-full px-5 shadow-md shadow-blue-500/25"
+            >
+              <CalendarDays className="h-4 w-4" />
+              Ajukan Sewa
+            </Button>
+          </div>
         </div>
       </div>
 
@@ -589,6 +849,116 @@ export function PropertyDetailClient({
           />
           <Button type="submit" className="w-full" isLoading={submitting}>
             Kirim & Lanjut ke WhatsApp
+          </Button>
+        </form>
+      </Modal>
+
+      {/* Booking Modal */}
+      <Modal
+        open={bookingOpen}
+        onClose={() => setBookingOpen(false)}
+        title="Ajukan Sewa Kamar"
+        description="Pilih tanggal mulai masuk dan durasi sewa untuk dikirim langsung ke pemilik kos."
+      >
+        <form onSubmit={handleSendBooking} className="space-y-4">
+          <Select
+            label="Pilih Kamar"
+            value={bookingRoomId}
+            onChange={(e) => setBookingRoomId(e.target.value)}
+          >
+            {rooms.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.name} — {formatRupiah(r.monthly_price)}/bln ({r.is_available ? "Tersedia" : "Terisi"})
+              </option>
+            ))}
+          </Select>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <Input
+              label="Tanggal Mulai Masuk"
+              type="date"
+              required
+              value={bookingStartDate}
+              onChange={(e) => setBookingStartDate(e.target.value)}
+            />
+            <Select
+              label="Skema Durasi"
+              value={bookingDurationType}
+              onChange={(e) => setBookingDurationType(e.target.value as "bulanan" | "tahunan")}
+            >
+              <option value="bulanan">Bulanan</option>
+              <option value="tahunan">Tahunan</option>
+            </Select>
+            <Input
+              label={bookingDurationType === "tahunan" ? "Jumlah Tahun" : "Jumlah Bulan"}
+              type="number"
+              min={1}
+              max={24}
+              required
+              value={bookingDurationCount}
+              onChange={(e) => setBookingDurationCount(e.target.value)}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Input
+              label="Nama Lengkap"
+              required
+              placeholder="Siti Rahma"
+              value={bookingName}
+              onChange={(e) => setBookingName(e.target.value)}
+            />
+            <Input
+              label="Nomor WhatsApp"
+              required
+              placeholder="081234567890"
+              value={bookingWa}
+              onChange={(e) => setBookingWa(e.target.value)}
+            />
+          </div>
+
+          <Textarea
+            label="Catatan untuk Pemilik (Opsional)"
+            rows={2}
+            placeholder="Contoh: Rencana pindahan sore hari."
+            value={bookingNotes}
+            onChange={(e) => setBookingNotes(e.target.value)}
+          />
+
+          <Button type="submit" className="w-full" isLoading={submittingBooking}>
+            Kirim Pengajuan Sewa
+          </Button>
+        </form>
+      </Modal>
+
+      {/* Report Modal */}
+      <Modal
+        open={reportOpen}
+        onClose={() => setReportOpen(false)}
+        title="Laporkan Kos Ini"
+        description="Bantu kami menjaga akurasi dan keamanan informasi kos."
+      >
+        <form onSubmit={handleSendReport} className="space-y-4">
+          <Select
+            label="Alasan Laporan"
+            value={reportReason}
+            onChange={(e) => setReportReason(e.target.value)}
+          >
+            <option value="Informasi atau harga tidak akurat">Informasi atau harga tidak akurat</option>
+            <option value="Foto tidak sesuai kondisi asli">Foto tidak sesuai kondisi asli</option>
+            <option value="Indikasi penipuan / spam">Indikasi penipuan / spam</option>
+            <option value="Lainnya">Lainnya</option>
+          </Select>
+          <Textarea
+            label="Detail Laporan"
+            rows={3}
+            required
+            placeholder="Jelaskan masalah yang kamu temukan..."
+            value={reportDetails}
+            onChange={(e) => setReportDetails(e.target.value)}
+          />
+          <Button type="submit" variant="danger" className="w-full" isLoading={submittingReport}>
+            Kirim Laporan ke Admin
           </Button>
         </form>
       </Modal>

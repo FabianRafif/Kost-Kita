@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import crypto from "crypto";
 import { getCurrentUserContext } from "@/lib/auth/session";
 import { execute, query, queryOne, withTransaction } from "@/lib/db/mysql";
+import { logAuditEvent } from "@/lib/audit";
 import type { Package } from "@/types/database";
 
 export async function GET() {
@@ -89,6 +90,8 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ error: "Mitra atau paket tidak valid." }, { status: 400 });
     }
 
+    const endDate = new Date(Date.now() + days * 86400 * 1000).toISOString();
+
     await withTransaction(async (conn) => {
       await conn.execute(
         "UPDATE subscriptions SET subscription_status = 'expired' WHERE owner_id = ? AND subscription_status = 'active'",
@@ -96,9 +99,17 @@ export async function PATCH(req: Request) {
       );
       await conn.execute(
         `INSERT INTO subscriptions (id, owner_id, package_id, billing_cycle, start_date, end_date, subscription_status, payment_status)
-         VALUES (?, ?, ?, ?, NOW(), DATE_ADD(NOW(), INTERVAL ? DAY), 'active', 'approved')`,
-        [crypto.randomUUID(), ownerId, packageId, billingCycle, days]
+         VALUES (?, ?, ?, ?, NOW(), ?, 'active', 'approved')`,
+        [crypto.randomUUID(), ownerId, packageId, billingCycle, endDate]
       );
+    });
+
+    await logAuditEvent({
+      actorId: ctx.userId,
+      action: "ASSIGN_PACKAGE",
+      entityType: "owner",
+      entityId: ownerId,
+      metadata: { packageId, billingCycle },
     });
 
     return NextResponse.json({ ok: true });
@@ -109,6 +120,14 @@ export async function PATCH(req: Request) {
     "UPDATE owners SET status = ?, suspended_reason = ? WHERE id = ?",
     [status === "suspended" ? "suspended" : "active", suspended_reason ?? null, id]
   );
+
+  await logAuditEvent({
+    actorId: ctx.userId,
+    action: status === "suspended" ? "SUSPEND_MITRA" : "ACTIVATE_MITRA",
+    entityType: "owner",
+    entityId: String(id ?? ""),
+    metadata: { suspended_reason: suspended_reason ?? null },
+  });
 
   return NextResponse.json({ ok: true });
 }

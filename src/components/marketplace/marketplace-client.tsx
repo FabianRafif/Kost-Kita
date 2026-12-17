@@ -7,7 +7,7 @@ import {
   SlidersHorizontal,
   MapPin,
   ChevronDown,
-  Sparkles,
+  Award,
   Clock,
   Flame,
   Building2,
@@ -16,10 +16,14 @@ import {
   ShieldCheck,
   ArrowRight,
   CheckCircle2,
+  Megaphone,
+  Tag,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Facility, Property } from "@/types/database";
+import type { AdBannerItem, PromoConfig, RunningTextConfig } from "@/app/api/marketplace/promo/route";
 import { KostCard } from "./kost-card";
+import { PromoAdCarousel } from "./promo-ad-carousel";
 import { BrandLogo } from "@/components/ui/brand-logo";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
@@ -73,6 +77,26 @@ export function MarketplaceClient({
   const [selectedFacilityIds, setSelectedFacilityIds] = React.useState<string[]>([]);
   const [filterOpen, setFilterOpen] = React.useState(false);
   const [realtimePulse, setRealtimePulse] = React.useState(false);
+  const [runningText, setRunningText] = React.useState<RunningTextConfig | null>(null);
+  const [promo, setPromo] = React.useState<PromoConfig | null>(null);
+  const [adBanners, setAdBanners] = React.useState<AdBannerItem[]>([]);
+
+  const fetchPromoAndRunningText = React.useCallback(async () => {
+    try {
+      const res = await fetch("/api/marketplace/promo");
+      if (!res.ok) return;
+      const data = await res.json();
+      setRunningText(data.runningText ?? null);
+      setPromo(data.promo ?? null);
+      setAdBanners(data.adBanners ?? []);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  React.useEffect(() => {
+    void fetchPromoAndRunningText();
+  }, [fetchPromoAndRunningText]);
 
   // Load compare list from localStorage
   React.useEffect(() => {
@@ -111,6 +135,9 @@ export function MarketplaceClient({
         if (["marketplace", "rooms", "subscriptions"].includes(evt.topic)) {
           void fetchLatestProperties();
         }
+        if (evt.topic === "promo") {
+          void fetchPromoAndRunningText();
+        }
       } catch {
         // ignore
       }
@@ -119,7 +146,7 @@ export function MarketplaceClient({
     return () => {
       es.close();
     };
-  }, [fetchLatestProperties]);
+  }, [fetchLatestProperties, fetchPromoAndRunningText]);
 
   const toggleFavorite = async (propertyId: string) => {
     if (!userId) {
@@ -236,26 +263,28 @@ export function MarketplaceClient({
     userRole === "super_admin" ? "/admin" : userRole === "mitra" ? "/mitra" : "/profil";
 
   return (
-    <div className="relative min-h-screen overflow-x-hidden bg-[#F4F7FC] pb-28 md:pb-14">
-      {/* Subtle Page Ambient Glows */}
-      <div className="pointer-events-none fixed inset-0 -z-0 overflow-hidden">
-        <div className="absolute -top-40 -left-40 h-[480px] w-[480px] rounded-full bg-[#0F5BFF]/8 blur-3xl" />
-        <div className="absolute top-[38%] -right-40 h-[460px] w-[460px] rounded-full bg-sky-400/10 blur-3xl" />
-        <div className="absolute -bottom-40 left-1/3 h-[420px] w-[420px] rounded-full bg-indigo-400/8 blur-3xl" />
-      </div>
+    <div className="min-h-screen bg-white pb-28 md:pb-14">
+      {/* Live Realtime Running Text Bar */}
+      {runningText?.is_active && runningText.text && (
+        <div className="w-full overflow-hidden bg-[#0F5BFF] text-white py-2 text-xs font-medium">
+          <div className="animate-marquee flex items-center gap-12 whitespace-nowrap">
+            {[0, 1].map((dup) => (
+              <span key={dup} className="inline-flex items-center gap-2.5 px-4">
+                <Megaphone className="h-3.5 w-3.5 shrink-0 text-sky-200" />
+                <span>{runningText.text}</span>
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
 
-      {/* Desktop Split Hero Section (Hidden on small mobile, replaced by crisp app-like mobile top below) */}
-      <section className="hidden lg:block relative overflow-hidden bg-gradient-to-br from-[#EAF1FF] via-[#F4F7FC] to-[#E6F4FF] pt-8 pb-20 px-10">
-        {/* Subtle Dot Grid Pattern */}
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(#94a3b8_1px,transparent_1px)] [background-size:24px_24px] opacity-25" />
-        <div className="pointer-events-none absolute -top-24 right-1/4 h-80 w-80 rounded-full bg-[#0F5BFF]/15 blur-3xl" />
-        <div className="pointer-events-none absolute bottom-0 left-10 h-72 w-72 rounded-full bg-sky-400/20 blur-3xl" />
-
-        <div className="mx-auto max-w-[1400px] relative z-10">
-          <div className="relative rounded-[32px] bg-white shadow-[0_24px_65px_-15px_rgba(15,91,255,0.14)] border border-blue-100/80">
+      {/* Desktop Split Hero Section (Clean White Background, No Texture) */}
+      <section className="hidden lg:block relative bg-white pt-6 pb-16 px-10">
+        <div className="mx-auto max-w-[1400px] relative">
+          <div className="relative rounded-[32px] bg-white shadow-[0_20px_55px_-15px_rgba(15,23,42,0.10)] border border-slate-100">
             <div className="grid grid-cols-12 overflow-hidden rounded-[32px]">
               {/* Left Hero Content */}
-              <div className="col-span-6 relative px-10 py-10 pb-24 flex flex-col justify-between bg-[radial-gradient(circle_at_10%_20%,rgba(15,91,255,0.10),transparent_55%),radial-gradient(circle_at_0%_85%,rgba(56,189,248,0.14),transparent_50%)]">
+              <div className="col-span-6 relative px-10 py-10 pb-24 flex flex-col justify-between bg-white">
                 <BrandLogo size="md" />
 
                 <div className="mt-10 space-y-4">
@@ -341,8 +370,8 @@ export function MarketplaceClient({
             </div>
 
             {/* Overlapping Desktop Search Pill */}
-            <div className="absolute left-10 bottom-20 w-[54%] z-20">
-              <div className="flex items-center gap-2 rounded-full bg-white p-2 shadow-[0_14px_40px_rgba(15,23,42,0.12)] border border-slate-100">
+            <div className="absolute left-10 bottom-20 w-[calc(50%-5rem)] z-20">
+              <div className="flex items-center gap-2 rounded-full bg-white p-2 shadow-[0_14px_38px_rgba(15,23,42,0.12)] border border-slate-100">
                 <Search className="h-5 w-5 text-slate-400 ml-3 shrink-0" />
                 <input
                   type="text"
@@ -399,7 +428,7 @@ export function MarketplaceClient({
       </section>
 
       {/* Mobile App-Style Top Section (Matches Reference Center Screen) */}
-      <section className="lg:hidden px-4 pt-4 pb-2 space-y-4">
+      <section className="lg:hidden px-4 pt-7 pb-2 space-y-4">
         <div className="flex items-center justify-between gap-2">
           <div>
             <p className="text-[11px] font-medium text-slate-400">Lokasi</p>
@@ -481,6 +510,43 @@ export function MarketplaceClient({
       </section>
 
       <div id="daftar-kos" className="mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-10 pt-5 lg:pt-12 space-y-8">
+        {/* Live Realtime Promo Kost Banner */}
+        {promo?.is_published && (
+          <div className="rounded-3xl border border-blue-100 bg-gradient-to-r from-[#0F5BFF] to-[#1D4ED8] p-5 sm:p-7 text-white shadow-[0_14px_35px_rgba(15,91,255,0.22)] flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-0.5 text-[11px] font-semibold text-blue-50">
+                  <Tag className="h-3 w-3" />
+                  {promo.badge || "Promo Kost"}
+                </span>
+                {promo.discount_label && (
+                  <span className="rounded-full bg-amber-400 px-3 py-0.5 text-[11px] font-extrabold text-slate-900">
+                    {promo.discount_label}
+                  </span>
+                )}
+              </div>
+              <h2 className="text-lg sm:text-xl font-extrabold">{promo.title}</h2>
+              {promo.description && (
+                <p className="text-xs sm:text-sm text-blue-100 max-w-2xl">{promo.description}</p>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-3 shrink-0">
+              {promo.promo_code && (
+                <div className="rounded-2xl border border-white/25 bg-white/10 px-4 py-2 text-center">
+                  <p className="text-[10px] uppercase tracking-wider text-blue-100">Kode Promo</p>
+                  <p className="text-sm font-extrabold tracking-widest">{promo.promo_code}</p>
+                </div>
+              )}
+              {promo.valid_until && (
+                <span className="text-xs text-blue-100">s.d. {promo.valid_until}</span>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Moving Landscape Ad Banner (160x60 / 8:3 ratio) */}
+        <PromoAdCarousel banners={adBanners} />
+
         {/* Horizontal Category & Area Pills */}
         <section className="space-y-4">
           {cities.length > 0 && (
@@ -582,7 +648,7 @@ export function MarketplaceClient({
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-50 text-[#0F5BFF]">
-                  <Sparkles className="h-4 w-4" />
+                  <Award className="h-4 w-4" />
                 </span>
                 <h2 className="text-lg font-extrabold text-slate-900">Rekomendasi Kos</h2>
               </div>
@@ -593,7 +659,11 @@ export function MarketplaceClient({
             <div
               className={cn(
                 "grid grid-cols-1 sm:grid-cols-2 gap-5",
-                recommendedList.length >= 3 ? "lg:grid-cols-3 xl:grid-cols-4" : "lg:grid-cols-2"
+                recommendedList.length >= 4
+                  ? "lg:grid-cols-3 xl:grid-cols-4"
+                  : recommendedList.length === 3
+                  ? "lg:grid-cols-3"
+                  : "lg:grid-cols-2"
               )}
             >
               {recommendedList.map((prop) => (
@@ -620,7 +690,11 @@ export function MarketplaceClient({
             <div
               className={cn(
                 "grid grid-cols-1 sm:grid-cols-2 gap-5",
-                filtered.length >= 3 ? "lg:grid-cols-3 xl:grid-cols-4" : "lg:grid-cols-2"
+                filtered.length >= 4
+                  ? "lg:grid-cols-3 xl:grid-cols-4"
+                  : filtered.length === 3
+                  ? "lg:grid-cols-3"
+                  : "lg:grid-cols-2"
               )}
             >
               {filtered.map((prop) => (
@@ -647,7 +721,11 @@ export function MarketplaceClient({
             <div
               className={cn(
                 "grid grid-cols-1 sm:grid-cols-2 gap-5",
-                popularList.length >= 3 ? "lg:grid-cols-3 xl:grid-cols-4" : "lg:grid-cols-2"
+                popularList.length >= 4
+                  ? "lg:grid-cols-3 xl:grid-cols-4"
+                  : popularList.length === 3
+                  ? "lg:grid-cols-3"
+                  : "lg:grid-cols-2"
               )}
             >
               {popularList.map((prop) => (
@@ -709,8 +787,9 @@ export function MarketplaceClient({
         </div>
       </section>
 
-      {/* Owner CTA Banner with Transparent Person Cutout */}
-      <section className="relative overflow-hidden rounded-[32px] bg-gradient-to-br from-[#0F172A] via-[#172554] to-[#0F5BFF] text-white shadow-[0_22px_55px_rgba(15,91,255,0.20)]">
+      {/* Owner CTA Banner with Transparent Person Cutout (Hidden when already logged in as Mitra) */}
+      {userRole !== "mitra" && (
+        <section className="relative overflow-hidden rounded-[32px] bg-gradient-to-br from-[#0F172A] via-[#172554] to-[#0F5BFF] text-white shadow-[0_22px_55px_rgba(15,91,255,0.20)]">
         <div className="pointer-events-none absolute -top-24 -left-24 h-72 w-72 rounded-full bg-[#0F5BFF]/30 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-24 right-10 h-72 w-72 rounded-full bg-sky-400/20 blur-3xl" />
 
@@ -780,7 +859,8 @@ export function MarketplaceClient({
             </div>
           </div>
         </div>
-      </section>
+        </section>
+      )}
 
       {/* Footer */}
       <footer className="border-t border-zinc-100 pt-8 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">

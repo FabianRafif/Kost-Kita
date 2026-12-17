@@ -10,6 +10,9 @@ import {
   Users,
   Building2,
   UserCog,
+  Megaphone,
+  Flag,
+  History,
   Settings,
   LogOut,
   ShieldCheck,
@@ -24,6 +27,9 @@ const ADMIN_NAV = [
   { href: "/admin/mitra", label: "Manajemen Mitra", icon: Users },
   { href: "/admin/properti", label: "Moderasi Properti", icon: Building2 },
   { href: "/admin/pengguna", label: "Manajemen Pengguna", icon: UserCog },
+  { href: "/admin/promo", label: "Running Text & Promo", icon: Megaphone },
+  { href: "/admin/laporan", label: "Laporan Pengaduan", icon: Flag },
+  { href: "/admin/audit-log", label: "Audit Trail", icon: History },
   { href: "/admin/pembayaran", label: "Verifikasi QRIS", icon: QrCode },
   { href: "/admin/paket", label: "Manajemen Paket", icon: PackageIcon },
   { href: "/admin/pengaturan", label: "Pengaturan Platform", icon: Settings },
@@ -47,8 +53,8 @@ export function AdminShell({
   };
 
   const navContent = (
-    <div className="flex h-full flex-col justify-between p-4">
-      <div className="space-y-6">
+    <div className="flex min-h-full flex-col justify-between gap-4 p-4">
+      <div className="space-y-4">
         <div className="flex items-center justify-between px-2">
           <Link href="/admin" className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-zinc-900 text-white">
@@ -68,7 +74,7 @@ export function AdminShell({
           </button>
         </div>
 
-        <nav className="space-y-1">
+        <nav className="space-y-0.5">
           {ADMIN_NAV.map((item) => {
             const Icon = item.icon;
             const active =
@@ -82,7 +88,7 @@ export function AdminShell({
                 href={item.href}
                 onClick={() => setMobileOpen(false)}
                 className={cn(
-                  "flex items-center justify-between rounded-2xl px-3.5 py-2.5 text-sm font-medium transition-colors",
+                  "flex items-center justify-between rounded-2xl px-3.5 py-2 text-sm font-medium transition-colors",
                   active
                     ? "bg-zinc-900 text-white"
                     : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
@@ -129,8 +135,8 @@ export function AdminShell({
   );
 
   return (
-    <div className="min-h-screen bg-zinc-50 flex">
-      <aside className="hidden lg:block w-64 shrink-0 border-r border-zinc-200 bg-white sticky top-0 h-screen overflow-y-auto">
+    <div className="min-h-screen bg-zinc-50">
+      <aside className="hidden lg:block fixed inset-y-0 left-0 z-30 w-64 border-r border-zinc-200 bg-white overflow-y-auto">
         {navContent}
       </aside>
 
@@ -143,7 +149,7 @@ export function AdminShell({
         </div>
       )}
 
-      <div className="flex-1 min-w-0 flex flex-col">
+      <div className="lg:pl-64 min-w-0 flex flex-col min-h-screen">
         <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-zinc-200 bg-white/95 backdrop-blur-sm px-4 lg:hidden">
           <button
             type="button"

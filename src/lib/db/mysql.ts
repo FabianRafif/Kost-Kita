@@ -1,14 +1,56 @@
-import mysql, { type Pool, type PoolConnection, type RowDataPacket } from "mysql2/promise";
+import mysql, { type Pool as MysqlPool, type PoolConnection, type RowDataPacket } from "mysql2/promise";
+import { Pool as PgPool, type PoolClient as PgPoolClient } from "pg";
 
 declare global {
-  var __mysqlPool: Pool | undefined;
+  var __mysqlPool: MysqlPool | undefined;
+  var __pgPool: PgPool | undefined;
+}
+
+function usePostgres(): boolean {
+  return Boolean(process.env.DATABASE_URL);
 }
 
 export function isDatabaseConfigured(): boolean {
-  return Boolean(process.env.DB_HOST || process.env.DB_NAME);
+  return Boolean(process.env.DATABASE_URL || process.env.DB_HOST || process.env.DB_NAME);
 }
 
-export function getPool(): Pool {
+function getPgPool(): PgPool {
+  if (!global.__pgPool) {
+    global.__pgPool = new PgPool({
+      connectionString: process.env.DATABASE_URL,
+      ssl: { rejectUnauthorized: false },
+      max: 10,
+    });
+  }
+  return global.__pgPool;
+}
+
+/**
+ * Converts MySQL `?` parameter placeholders (outside single-quoted literals)
+ * into PostgreSQL `$1, $2, ...` placeholders, and strips backticks around identifiers.
+ */
+function toPgSql(sql: string): string {
+  let out = "";
+  let inSingleQuote = false;
+  let paramIdx = 1;
+
+  for (let i = 0; i < sql.length; i++) {
+    const ch = sql[i];
+    if (ch === "'" && sql[i - 1] !== "\\") {
+      inSingleQuote = !inSingleQuote;
+      out += ch;
+    } else if (ch === "?" && !inSingleQuote) {
+      out += `$${paramIdx++}`;
+    } else if (ch === "`" && !inSingleQuote) {
+      out += `"`;
+    } else {
+      out += ch;
+    }
+  }
+  return out;
+}
+
+export function getPool(): MysqlPool {
   if (!global.__mysqlPool) {
     global.__mysqlPool = mysql.createPool({
       host: process.env.DB_HOST ?? "127.0.0.1",
@@ -27,16 +69,20 @@ export function getPool(): Pool {
 
 export async function query<T = RowDataPacket>(
   sql: string,
-  params: Parameters<Pool["query"]>[1] = []
+  params: unknown[] = []
 ): Promise<T[]> {
+  if (usePostgres()) {
+    const res = await getPgPool().query(toPgSql(sql), params);
+    return res.rows as T[];
+  }
   const pool = getPool();
-  const [rows] = await pool.query(sql, params);
+  const [rows] = await pool.query(sql, params as Parameters<MysqlPool["query"]>[1]);
   return rows as T[];
 }
 
 export async function queryOne<T = RowDataPacket>(
   sql: string,
-  params: Parameters<Pool["query"]>[1] = []
+  params: unknown[] = []
 ): Promise<T | null> {
   const rows = await query<T>(sql, params);
   return rows[0] ?? null;
@@ -44,19 +90,63 @@ export async function queryOne<T = RowDataPacket>(
 
 export async function execute(
   sql: string,
-  params: Parameters<Pool["execute"]>[1] = []
+  params: unknown[] = []
 ): Promise<void> {
+  if (usePostgres()) {
+    await getPgPool().query(toPgSql(sql), params);
+    return;
+  }
   const pool = getPool();
-  await pool.execute(sql, params);
+  await pool.execute(sql, params as Parameters<MysqlPool["execute"]>[1]);
+}
+
+export interface TxConnection {
+  query: <T = RowDataPacket[]>(sql: string, params?: unknown[]) => Promise<[T]>;
+  execute: <T = RowDataPacket[]>(sql: string, params?: unknown[]) => Promise<[T]>;
 }
 
 export async function withTransaction<T>(
-  fn: (conn: PoolConnection) => Promise<T>
+  fn: (conn: TxConnection) => Promise<T>
 ): Promise<T> {
-  const conn = await getPool().getConnection();
+  if (usePostgres()) {
+    const client: PgPoolClient = await getPgPool().connect();
+    try {
+      await client.query("BEGIN");
+      const wrapper: TxConnection = {
+        query: async <R = RowDataPacket[]>(sql: string, params: unknown[] = []) => {
+          const res = await client.query(toPgSql(sql), params);
+          return [res.rows as unknown as R];
+        },
+        execute: async <R = RowDataPacket[]>(sql: string, params: unknown[] = []) => {
+          const res = await client.query(toPgSql(sql), params);
+          return [res.rows as unknown as R];
+        },
+      };
+      const result = await fn(wrapper);
+      await client.query("COMMIT");
+      return result;
+    } catch (err) {
+      await client.query("ROLLBACK");
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  const conn: PoolConnection = await getPool().getConnection();
   try {
     await conn.beginTransaction();
-    const result = await fn(conn);
+    const wrapper: TxConnection = {
+      query: async <R = RowDataPacket[]>(sql: string, params: unknown[] = []) => {
+        const [rows] = await conn.query(sql, params as Parameters<PoolConnection["query"]>[1]);
+        return [rows as unknown as R];
+      },
+      execute: async <R = RowDataPacket[]>(sql: string, params: unknown[] = []) => {
+        const [rows] = await conn.execute(sql, params as Parameters<PoolConnection["execute"]>[1]);
+        return [rows as unknown as R];
+      },
+    };
+    const result = await fn(wrapper);
     await conn.commit();
     return result;
   } catch (err) {

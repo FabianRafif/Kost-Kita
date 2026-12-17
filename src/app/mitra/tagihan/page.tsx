@@ -47,6 +47,7 @@ export default function MitraTagihanPage() {
   const [loading, setLoading] = React.useState(true);
 
   const [modalOpen, setModalOpen] = React.useState(false);
+  const [generating, setGenerating] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
   const [roomId, setRoomId] = React.useState("");
   const [tenantName, setTenantName] = React.useState("");
@@ -170,6 +171,29 @@ export default function MitraTagihanPage() {
     toast({ title: `PDF QR ${room.name} diunduh`, type: "success" });
   };
 
+  const handleAutoGenerateBills = async () => {
+    setGenerating(true);
+    try {
+      const res = await fetch("/api/mitra/bills/generate", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) {
+        toast({ title: "Gagal membuat tagihan otomatis", description: data.error, type: "error" });
+        return;
+      }
+      toast({
+        title: `${data.createdCount} tagihan ${data.billingPeriod} dibuat`,
+        description:
+          data.skippedCount > 0
+            ? `${data.skippedCount} kamar sudah punya tagihan periode ini.`
+            : "Penghuni tetap membayar lewat QR unik tiap kamar.",
+        type: "success",
+      });
+      void loadData();
+    } finally {
+      setGenerating(false);
+    }
+  };
+
   if (loading) {
     return <p className="text-sm text-zinc-500">Memuat data tagihan & QR kamar...</p>;
   }
@@ -183,10 +207,20 @@ export default function MitraTagihanPage() {
             Setiap kamar memiliki QR Code unik untuk cek tagihan & transfer langsung ke rekening kamu.
           </p>
         </div>
-        <Button onClick={() => setModalOpen(true)} disabled={rooms.length === 0}>
-          <Plus className="h-4 w-4" />
-          Buat Tagihan Kamar
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            onClick={() => void handleAutoGenerateBills()}
+            isLoading={generating}
+            disabled={rooms.length === 0}
+          >
+            Buat Tagihan Bulan Ini (Otomatis)
+          </Button>
+          <Button onClick={() => setModalOpen(true)} disabled={rooms.length === 0}>
+            <Plus className="h-4 w-4" />
+            Buat Tagihan Kamar
+          </Button>
+        </div>
       </div>
 
       {/* Owner Bank Info Banner */}

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Heart, MapPin, Star, DoorOpen, ArrowLeftRight, Sparkles } from "lucide-react";
+import { Heart, MapPin, Star, DoorOpen, ArrowLeftRight, Check } from "lucide-react";
 import { cn, formatRupiah } from "@/lib/utils";
 import type { Property } from "@/types/database";
 
@@ -153,7 +153,7 @@ export function KostCard({
               key={pf.facilities.id}
               className="inline-flex items-center gap-1 rounded-lg bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-600"
             >
-              <Sparkles className="h-3 w-3 text-slate-400" />
+              <Check className="h-3 w-3 text-[#0F5BFF]" />
               {pf.facilities.name}
             </span>
           ))}
