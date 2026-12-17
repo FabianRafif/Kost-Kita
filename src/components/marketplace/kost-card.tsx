@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { Heart, MapPin, Star, DoorOpen, ArrowLeftRight, Check } from "lucide-react";
 import { cn, formatRupiah } from "@/lib/utils";
 import type { Property } from "@/types/database";
@@ -39,16 +40,18 @@ export function KostCard({
   return (
     <div className="group flex flex-col overflow-hidden rounded-[22px] border border-slate-100 bg-white shadow-[0_6px_24px_rgba(15,23,42,0.05)] transition-all hover:-translate-y-0.5 hover:shadow-[0_14px_36px_rgba(15,91,255,0.10)]">
       <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100">
-        <Link href={`/kos/${property.slug}`} className="block h-full w-full">
+        <Link href={`/kos/${property.slug}`} className="relative block h-full w-full">
           {coverImage ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
+            <Image
               src={coverImage}
               alt={property.title}
-              className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+              fill
+              sizes="(min-width: 1280px) 320px, (min-width: 640px) 50vw, 100vw"
+              loading="lazy"
+              className="object-cover transition-transform duration-300 group-hover:scale-105"
             />
           ) : (
-            <div className="flex h-full w-full items-center justify-center bg-slate-100 text-xs text-slate-400">
+            <div className="flex h-full w-full items-center justify-center bg-slate-100 text-xs text-slate-500">
               Foto belum tersedia
             </div>
           )}

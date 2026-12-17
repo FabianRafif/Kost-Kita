@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import QRCode from "qrcode";
-import { LogOut, User, Calendar, Building2, XCircle, QrCode, ExternalLink } from "lucide-react";
+import { LogOut, User, Calendar, Building2, XCircle, QrCode, ExternalLink, MessageSquareWarning } from "lucide-react";
 import { formatDateID, formatRupiah } from "@/lib/utils";
 import { MarketplaceNav } from "@/components/marketplace/marketplace-nav";
 import { Button } from "@/components/ui/button";
@@ -27,6 +27,20 @@ interface UserBookingRow {
   status: "pending" | "approved" | "rejected" | "cancelled";
 }
 
+interface UserComplaintRow {
+  id: string;
+  property_title: string;
+  property_slug: string;
+  room_name: string | null;
+  room_label: string;
+  category: string;
+  title: string;
+  description: string;
+  status: "open" | "in_progress" | "resolved" | "closed";
+  mitra_reply: string | null;
+  created_at: string;
+}
+
 export default function ProfilPage() {
   const router = useRouter();
   const { toast } = useToast();
@@ -37,6 +51,7 @@ export default function ProfilPage() {
   const [email, setEmail] = React.useState("");
   const [role, setRole] = React.useState<string>("public");
   const [bookings, setBookings] = React.useState<UserBookingRow[]>([]);
+  const [complaints, setComplaints] = React.useState<UserComplaintRow[]>([]);
   const [qrImages, setQrImages] = React.useState<Record<string, string>>({});
   const [loading, setLoading] = React.useState(true);
   const [saving, setSaving] = React.useState(false);
@@ -77,6 +92,11 @@ export default function ProfilPage() {
         setCity(user.profile.city ?? "");
       }
       await loadBookings();
+      const cRes = await fetch("/api/complaints");
+      if (cRes.ok) {
+        const cData = await cRes.json();
+        setComplaints(cData.complaints ?? []);
+      }
       setLoading(false);
     };
     void load();
@@ -273,6 +293,74 @@ export default function ProfilPage() {
                       </div>
                     </div>
                   )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Riwayat Komplain ke Pemilik Kos */}
+        <div className="rounded-3xl border border-slate-100 bg-white p-6 shadow-sm space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+              <MessageSquareWarning className="h-4 w-4 text-amber-600" />
+              Riwayat Komplain ke Pemilik Kos ({complaints.length})
+            </h2>
+          </div>
+
+          {complaints.length === 0 ? (
+            <p className="text-sm text-slate-500">
+              Belum ada komplain yang dikirim. Kamu bisa mengirim komplain langsung dari halaman detail kos.
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {complaints.map((c) => (
+                <div
+                  key={c.id}
+                  className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4 space-y-2"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Link
+                        href={`/kos/${c.property_slug}`}
+                        className="text-sm font-bold text-slate-900 hover:text-[#0F5BFF]"
+                      >
+                        {c.property_title}
+                      </Link>
+                      <Badge variant="outline">{c.category}</Badge>
+                      {(c.room_name || c.room_label) && (
+                        <span className="text-xs text-slate-500">
+                          · {c.room_name || c.room_label}
+                        </span>
+                      )}
+                    </div>
+                    <Badge
+                      variant={
+                        c.status === "resolved" || c.status === "closed"
+                          ? "success"
+                          : c.status === "in_progress"
+                          ? "warning"
+                          : "outline"
+                      }
+                    >
+                      {c.status === "open"
+                        ? "Menunggu"
+                        : c.status === "in_progress"
+                        ? "Diproses"
+                        : "Selesai"}
+                    </Badge>
+                  </div>
+                  <p className="text-sm font-semibold text-slate-800">{c.title}</p>
+                  <p className="text-xs text-slate-600">{c.description}</p>
+                  {c.mitra_reply && (
+                    <div className="rounded-xl border border-emerald-100 bg-emerald-50/70 p-3 text-xs text-emerald-900">
+                      <span className="font-bold">Balasan Pemilik Kos: </span>
+                      {c.mitra_reply}
+                    </div>
+                  )}
+                  <p className="text-[11px] text-slate-400">
+                    Dikirim: {formatDateID(c.created_at)}
+                  </p>
                 </div>
               ))}
             </div>

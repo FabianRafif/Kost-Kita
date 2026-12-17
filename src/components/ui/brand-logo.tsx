@@ -1,4 +1,5 @@
 import * as React from "react";
+import Image from "next/image";
 import { cn } from "@/lib/utils";
 
 export function BrandLogo({
@@ -9,7 +10,8 @@ export function BrandLogo({
   className?: string;
 }) {
   const imgClass =
-    size === "sm" ? "h-8 w-auto" : size === "lg" ? "h-12 w-auto" : "h-10 w-auto";
+    size === "sm" ? "h-8 w-8" : size === "lg" ? "h-12 w-12" : "h-10 w-10";
+  const imgPx = size === "sm" ? 32 : size === "lg" ? 48 : 40;
   const titleClass =
     size === "sm" ? "text-base" : size === "lg" ? "text-xl" : "text-lg";
   const subClass =
@@ -17,10 +19,11 @@ export function BrandLogo({
 
   return (
     <div className={cn("inline-flex items-center gap-2.5", className)}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
+      <Image
         src="/images/kostkita-house.png"
         alt="Kost Kita"
+        width={imgPx}
+        height={imgPx}
         className={cn(imgClass, "object-contain shrink-0")}
       />
       <div className="flex flex-col leading-none">

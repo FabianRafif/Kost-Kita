@@ -4,6 +4,8 @@ import { queryOne } from "@/lib/db/mysql";
 import { getPropertyDetailBySlug } from "@/lib/db/queries";
 import { PropertyDetailClient } from "@/components/marketplace/property-detail-client";
 
+export const dynamic = "force-dynamic";
+
 export default async function PropertyDetailPage({
   params,
 }: {

@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { ArrowRight, Tag } from "lucide-react";
 import type { AdBannerItem } from "@/app/api/marketplace/promo/route";
 
@@ -28,14 +29,16 @@ export function PromoAdCarousel({ banners }: { banners: AdBannerItem[] }) {
           className="flex h-full w-full transition-transform duration-700 ease-out"
           style={{ transform: `translateX(-${safeIndex * 100}%)` }}
         >
-          {banners.map((slide) => (
+          {banners.map((slide, idx) => (
             <div key={slide.id} className="relative h-full w-full shrink-0">
               {slide.image_url && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
+                <Image
                   src={slide.image_url}
                   alt={slide.title}
-                  className="absolute inset-0 h-full w-full object-cover"
+                  fill
+                  sizes="(min-width: 1280px) 1320px, 100vw"
+                  loading={idx === 0 ? "eager" : "lazy"}
+                  className="object-cover"
                 />
               )}
               <div className="absolute inset-0 bg-gradient-to-r from-[#0F172A]/85 via-[#0F172A]/60 to-transparent" />

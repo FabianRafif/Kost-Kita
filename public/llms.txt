@@ -1,0 +1,10 @@
+# KostKita
+> Platform marketplace pencarian dan manajemen kos multi-tenant berbasis SaaS di Indonesia.
+
+## Halaman Publik Utama
+- /: Pencarian kos, filter kota/tipe/fasilitas, promo & banner kos.
+- /kos/[slug]: Detail properti kos, galeri foto, fasilitas, pilihan kamar, dan pengajuan sewa.
+- /kost/[slug]: Halaman profil brand pemilik kos.
+- /favorit: Daftar kos favorit pengguna.
+- /bandingkan: Perbandingan kos berdampingan.
+- /tagihan/[token]: Halaman tagihan kamar & QR pembayaran langsung ke pemilik kos.

@@ -14,12 +14,26 @@ export function isDatabaseConfigured(): boolean {
   return Boolean(process.env.DATABASE_URL || process.env.DB_HOST || process.env.DB_NAME);
 }
 
+function getPgConnectionString(): string | undefined {
+  const raw = process.env.DATABASE_URL;
+  if (!raw) return raw;
+  // Supabase Session Pooler (port 5432) only allows ~15 clients total across all lambdas.
+  // Automatically switch to Supabase Transaction Pooler (port 6543) for serverless stability.
+  if (raw.includes("pooler.supabase.com:5432")) {
+    return raw.replace("pooler.supabase.com:5432", "pooler.supabase.com:6543");
+  }
+  return raw;
+}
+
 function getPgPool(): PgPool {
   if (!global.__pgPool) {
     global.__pgPool = new PgPool({
-      connectionString: process.env.DATABASE_URL,
+      connectionString: getPgConnectionString(),
       ssl: { rejectUnauthorized: false },
-      max: 10,
+      max: 3,
+      idleTimeoutMillis: 10000,
+      connectionTimeoutMillis: 8000,
+      allowExitOnIdle: true,
     });
   }
   return global.__pgPool;

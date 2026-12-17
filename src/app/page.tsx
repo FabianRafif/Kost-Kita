@@ -6,13 +6,41 @@ import {
 } from "@/lib/db/queries";
 import { MarketplaceNav } from "@/components/marketplace/marketplace-nav";
 import { MarketplaceClient } from "@/components/marketplace/marketplace-client";
+import {
+  DEFAULT_AD_BANNERS,
+  DEFAULT_PROMO,
+  DEFAULT_RUNNING_TEXT,
+  type AdBannerItem,
+} from "@/app/api/marketplace/promo/route";
+
+export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  const [userCtx, properties, facilities] = await Promise.all([
+  const [userCtx, properties, facilities, settingRows] = await Promise.all([
     getCurrentUserContext(),
     getPublishedMarketplaceProperties(),
     getAllFacilities(),
+    query<{ setting_key: string; setting_value: string | Record<string, unknown> }>(
+      "SELECT setting_key, setting_value FROM platform_settings WHERE setting_key IN ('running_text_config', 'promo_config', 'ad_banners')"
+    ).catch(() => []),
   ]);
+
+  let runningText = DEFAULT_RUNNING_TEXT;
+  let promo = DEFAULT_PROMO;
+  let adBanners: AdBannerItem[] = DEFAULT_AD_BANNERS;
+
+  for (const r of settingRows) {
+    const val = typeof r.setting_value === "string" ? JSON.parse(r.setting_value) : r.setting_value;
+    if (r.setting_key === "running_text_config" && val) {
+      runningText = { ...DEFAULT_RUNNING_TEXT, ...val };
+    }
+    if (r.setting_key === "promo_config" && val) {
+      promo = { ...DEFAULT_PROMO, ...val };
+    }
+    if (r.setting_key === "ad_banners" && Array.isArray(val)) {
+      adBanners = val as AdBannerItem[];
+    }
+  }
 
   let favoriteIds: string[] = [];
   if (userCtx) {
@@ -39,15 +67,20 @@ export default async function HomePage() {
         hideDesktopHeader
       />
 
-      <MarketplaceClient
-        initialProperties={properties}
-        facilities={facilities}
-        cities={cities}
-        initialFavoriteIds={favoriteIds}
-        userId={userCtx?.userId ?? null}
-        userRole={userCtx?.role ?? null}
-        isLoggedIn={Boolean(userCtx)}
-      />
+      <main>
+        <MarketplaceClient
+          initialProperties={properties}
+          facilities={facilities}
+          cities={cities}
+          initialFavoriteIds={favoriteIds}
+          initialRunningText={runningText.is_active ? runningText : null}
+          initialPromo={promo.is_published ? promo : null}
+          initialAdBanners={adBanners.filter((b) => b.is_active)}
+          userId={userCtx?.userId ?? null}
+          userRole={userCtx?.role ?? null}
+          isLoggedIn={Boolean(userCtx)}
+        />
+      </main>
     </div>
   );
 }

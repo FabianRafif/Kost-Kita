@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import Image from "next/image";
 import {
   Search,
   SlidersHorizontal,
@@ -46,6 +47,9 @@ interface MarketplaceClientProps {
   facilities: Facility[];
   cities: string[];
   initialFavoriteIds: string[];
+  initialRunningText?: RunningTextConfig | null;
+  initialPromo?: PromoConfig | null;
+  initialAdBanners?: AdBannerItem[];
   userId: string | null;
   userRole?: string | null;
   isLoggedIn?: boolean;
@@ -56,6 +60,9 @@ export function MarketplaceClient({
   facilities,
   cities,
   initialFavoriteIds,
+  initialRunningText = null,
+  initialPromo = null,
+  initialAdBanners = [],
   userId,
   userRole,
   isLoggedIn,
@@ -76,10 +83,9 @@ export function MarketplaceClient({
   const [paymentScheme, setPaymentScheme] = React.useState("");
   const [selectedFacilityIds, setSelectedFacilityIds] = React.useState<string[]>([]);
   const [filterOpen, setFilterOpen] = React.useState(false);
-  const [realtimePulse, setRealtimePulse] = React.useState(false);
-  const [runningText, setRunningText] = React.useState<RunningTextConfig | null>(null);
-  const [promo, setPromo] = React.useState<PromoConfig | null>(null);
-  const [adBanners, setAdBanners] = React.useState<AdBannerItem[]>([]);
+  const [runningText, setRunningText] = React.useState<RunningTextConfig | null>(initialRunningText);
+  const [promo, setPromo] = React.useState<PromoConfig | null>(initialPromo);
+  const [adBanners, setAdBanners] = React.useState<AdBannerItem[]>(initialAdBanners);
 
   const fetchPromoAndRunningText = React.useCallback(async () => {
     try {
@@ -93,10 +99,6 @@ export function MarketplaceClient({
       // ignore
     }
   }, []);
-
-  React.useEffect(() => {
-    void fetchPromoAndRunningText();
-  }, [fetchPromoAndRunningText]);
 
   // Load compare list from localStorage
   React.useEffect(() => {
@@ -118,33 +120,35 @@ export function MarketplaceClient({
       const data = await res.json();
       if (data.properties) {
         setProperties(data.properties as Property[]);
-        setRealtimePulse(true);
-        setTimeout(() => setRealtimePulse(false), 1800);
       }
     } catch {
       // ignore transient network errors
     }
   }, []);
 
-  // Live SSE Realtime Subscription (No Refresh!)
+  // Live SSE Realtime Subscription (deferred slightly so initial paint/LCP completes first)
   React.useEffect(() => {
-    const es = new EventSource("/api/realtime/stream");
-    es.onmessage = (e) => {
-      try {
-        const evt = JSON.parse(e.data);
-        if (["marketplace", "rooms", "subscriptions"].includes(evt.topic)) {
-          void fetchLatestProperties();
+    let es: EventSource | null = null;
+    const timer = setTimeout(() => {
+      es = new EventSource("/api/realtime/stream");
+      es.onmessage = (e) => {
+        try {
+          const evt = JSON.parse(e.data);
+          if (["marketplace", "rooms", "subscriptions"].includes(evt.topic)) {
+            void fetchLatestProperties();
+          }
+          if (evt.topic === "promo") {
+            void fetchPromoAndRunningText();
+          }
+        } catch {
+          // ignore
         }
-        if (evt.topic === "promo") {
-          void fetchPromoAndRunningText();
-        }
-      } catch {
-        // ignore
-      }
-    };
+      };
+    }, 1500);
 
     return () => {
-      es.close();
+      clearTimeout(timer);
+      es?.close();
     };
   }, [fetchLatestProperties, fetchPromoAndRunningText]);
 
@@ -321,11 +325,13 @@ export function MarketplaceClient({
 
               {/* Right Hero Photo + Integrated Desktop Nav */}
               <div className="col-span-6 relative min-h-[500px]">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
+                <Image
                   src="/images/hero-kost.jpg"
                   alt="Kost Modern"
-                  className="absolute inset-0 h-full w-full object-cover"
+                  fill
+                  priority
+                  sizes="(min-width: 1024px) 50vw, 100vw"
+                  className="object-cover"
                 />
                 <div className="absolute inset-0 bg-gradient-to-b from-slate-900/25 via-transparent to-slate-900/20" />
 
@@ -375,10 +381,11 @@ export function MarketplaceClient({
                 <Search className="h-5 w-5 text-slate-400 ml-3 shrink-0" />
                 <input
                   type="text"
+                  aria-label="Cari nama kos, alamat, atau kota"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Cari nama kos, alamat, atau kota..."
-                  className="h-10 w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                  className="h-10 w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-500 focus:outline-none"
                 />
                 <button
                   type="button"
@@ -431,7 +438,7 @@ export function MarketplaceClient({
       <section className="lg:hidden px-4 pt-7 pb-2 space-y-4">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <p className="text-[11px] font-medium text-slate-400">Lokasi</p>
+            <p className="text-[11px] font-medium text-slate-500">Lokasi</p>
             <div className="relative inline-flex items-center gap-1">
               <MapPin className="h-4 w-4 text-[#0F5BFF]" />
               <select
@@ -450,16 +457,6 @@ export function MarketplaceClient({
               <ChevronDown className="h-3.5 w-3.5 text-slate-500 -ml-4 pointer-events-none" />
             </div>
           </div>
-
-          <span
-            className={cn(
-              "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium bg-white",
-              realtimePulse ? "border-emerald-300 text-emerald-700" : "border-slate-200 text-slate-600"
-            )}
-          >
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            Live Sync
-          </span>
         </div>
 
         {/* Mobile Search + Royal Blue Filter Circle */}
@@ -468,10 +465,11 @@ export function MarketplaceClient({
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
             <input
               type="text"
+              aria-label="Cari nama kos, area, atau kota"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Cari nama kos, area, atau kota..."
-              className="h-12 w-full rounded-full border border-slate-200 bg-white pl-11 pr-4 text-sm text-slate-900 placeholder:text-slate-400 shadow-sm focus:border-[#0F5BFF] focus:outline-none"
+              className="h-12 w-full rounded-full border border-slate-200 bg-white pl-11 pr-4 text-sm text-slate-900 placeholder:text-slate-500 shadow-sm focus:border-[#0F5BFF] focus:outline-none"
             />
           </div>
           <button
@@ -500,10 +498,13 @@ export function MarketplaceClient({
               Cek kamar tersedia &amp; bayar tagihan praktis pakai QR.
             </p>
           </div>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
+          <Image
             src="/images/hero-kost.jpg"
             alt="Kost"
+            width={128}
+            height={140}
+            priority
+            sizes="128px"
             className="absolute right-0 top-0 h-full w-32 object-cover opacity-35 mask-image"
           />
         </div>
@@ -842,10 +843,13 @@ export function MarketplaceClient({
 
           <div className="lg:col-span-5 relative flex items-end justify-center self-end pt-2 lg:pt-8 px-6">
             <div className="pointer-events-none absolute bottom-6 h-56 w-56 rounded-full bg-gradient-to-t from-[#0F5BFF]/35 to-sky-300/20 blur-2xl" />
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
+            <Image
               src="/images/mitra-person.png"
               alt="Gabung Jadi Mitra Kost Kita"
+              width={360}
+              height={360}
+              loading="lazy"
+              sizes="(min-width: 1024px) 360px, 288px"
               className="relative z-10 h-64 sm:h-72 lg:h-[360px] w-auto object-contain object-bottom drop-shadow-[0_18px_35px_rgba(0,0,0,0.35)] select-none"
             />
             <div className="hidden sm:flex items-center gap-2 absolute bottom-6 left-4 lg:left-0 z-20 rounded-2xl bg-white px-4 py-2.5 text-slate-900 shadow-xl">

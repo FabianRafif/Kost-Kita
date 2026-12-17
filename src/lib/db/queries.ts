@@ -61,7 +61,8 @@ export async function getPublishedMarketplaceProperties(): Promise<Property[]> {
           },
         })),
     }));
-  } catch {
+  } catch (err) {
+    console.error("[db] getPublishedMarketplaceProperties error:", err);
     return [];
   }
 }
@@ -69,7 +70,8 @@ export async function getPublishedMarketplaceProperties(): Promise<Property[]> {
 export async function getAllFacilities(): Promise<Facility[]> {
   try {
     return await query<Facility>("SELECT * FROM facilities ORDER BY name ASC");
-  } catch {
+  } catch (err) {
+    console.error("[db] getPublishedMarketplaceProperties error:", err);
     return [];
   }
 }

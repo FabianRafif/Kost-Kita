@@ -6,7 +6,8 @@ export type RealtimeTopic =
   | "payments"
   | "notifications"
   | "subscriptions"
-  | "promo";
+  | "promo"
+  | "complaints";
 
 export interface RealtimeEvent {
   topic: RealtimeTopic;

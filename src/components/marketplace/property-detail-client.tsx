@@ -21,6 +21,7 @@ import {
   ShieldCheck,
   CalendarDays,
   Flag,
+  MessageSquareWarning,
 } from "lucide-react";
 import { buildWhatsAppUrl, cn, formatRupiah } from "@/lib/utils";
 import type { Property, PropertyBrand, Room } from "@/types/database";
@@ -134,6 +135,51 @@ export function PropertyDetailClient({
   const [reportReason, setReportReason] = React.useState("Informasi atau harga tidak akurat");
   const [reportDetails, setReportDetails] = React.useState("");
   const [submittingReport, setSubmittingReport] = React.useState(false);
+
+  // Complaint Modal (Komplain Penghuni ke Pemilik Kos)
+  const [complaintOpen, setComplaintOpen] = React.useState(false);
+  const [complaintRoomId, setComplaintRoomId] = React.useState("");
+  const [complaintCategory, setComplaintCategory] = React.useState("Listrik & AC");
+  const [complaintTitle, setComplaintTitle] = React.useState("");
+  const [complaintName, setComplaintName] = React.useState("");
+  const [complaintWa, setComplaintWa] = React.useState("");
+  const [complaintDesc, setComplaintDesc] = React.useState("");
+  const [submittingComplaint, setSubmittingComplaint] = React.useState(false);
+
+  const handleSendComplaint = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmittingComplaint(true);
+    try {
+      const res = await fetch("/api/complaints", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          property_id: property.id,
+          room_id: complaintRoomId || null,
+          sender_name: complaintName,
+          sender_whatsapp: complaintWa,
+          category: complaintCategory,
+          title: complaintTitle,
+          description: complaintDesc,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast({ title: "Gagal mengirim komplain", description: data.error, type: "error" });
+        return;
+      }
+      setComplaintOpen(false);
+      setComplaintTitle("");
+      setComplaintDesc("");
+      toast({
+        title: "Komplain terkirim ke pemilik kos",
+        description: "Pemilik kos akan meninjau dan menindaklanjuti keluhan kamu.",
+        type: "success",
+      });
+    } finally {
+      setSubmittingComplaint(false);
+    }
+  };
 
   const openBookingModal = (room?: Room) => {
     if (room) setBookingRoomId(room.id);
@@ -291,11 +337,24 @@ export function PropertyDetailClient({
   };
 
   const handleShare = async () => {
+    const shareUrl = typeof window !== "undefined" ? window.location.href : "";
+    if (typeof navigator !== "undefined" && navigator.share) {
+      try {
+        await navigator.share({
+          title: property.title,
+          text: `Cek ${property.title} di KostKita`,
+          url: shareUrl,
+        });
+        return;
+      } catch (err) {
+        if ((err as Error)?.name === "AbortError") return;
+      }
+    }
     try {
-      await navigator.clipboard.writeText(window.location.href);
+      await navigator.clipboard.writeText(shareUrl);
       toast({ title: "Link kos disalin", description: "Siap dibagikan ke teman!", type: "success" });
     } catch {
-      // ignore
+      toast({ title: "Salin link kos", description: shareUrl, type: "info" });
     }
   };
 
@@ -318,6 +377,7 @@ export function PropertyDetailClient({
               ref={carouselRef}
               onScroll={handleCarouselScroll}
               onPointerDown={(e) => {
+                if (e.pointerType !== "mouse") return;
                 const el = carouselRef.current;
                 if (!el) return;
                 dragState.current = {
@@ -327,7 +387,7 @@ export function PropertyDetailClient({
                 };
               }}
               onPointerMove={(e) => {
-                if (!dragState.current.active || !carouselRef.current) return;
+                if (e.pointerType !== "mouse" || !dragState.current.active || !carouselRef.current) return;
                 const dx = e.clientX - dragState.current.startX;
                 carouselRef.current.scrollLeft = dragState.current.scrollLeft - dx;
               }}
@@ -394,20 +454,26 @@ export function PropertyDetailClient({
           )}
 
           {/* Top Floating Controls */}
-          <div className="absolute top-4 left-4 right-4 flex items-center justify-between">
+          <div className="absolute top-4 left-4 right-4 z-20 flex items-center justify-between pointer-events-none">
             <button
               type="button"
-              onClick={() => router.back()}
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-white/95 text-zinc-900 shadow-md hover:bg-white cursor-pointer"
+              onClick={() => {
+                if (typeof window !== "undefined" && window.history.length > 1) {
+                  router.back();
+                } else {
+                  router.push("/");
+                }
+              }}
+              className="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full bg-white/95 text-zinc-900 shadow-md hover:bg-white active:scale-95 transition-transform cursor-pointer touch-manipulation"
               aria-label="Kembali"
             >
               <ArrowLeft className="h-5 w-5" />
             </button>
-            <div className="flex items-center gap-2">
+            <div className="pointer-events-auto flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => void handleShare()}
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-white/95 text-slate-900 shadow-md hover:bg-white cursor-pointer"
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-white/95 text-slate-900 shadow-md hover:bg-white active:scale-95 transition-transform cursor-pointer touch-manipulation"
                 aria-label="Bagikan"
               >
                 <Share2 className="h-4 w-4" />
@@ -415,7 +481,7 @@ export function PropertyDetailClient({
               <button
                 type="button"
                 onClick={handleToggleFavorite}
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-white/95 text-slate-900 shadow-md hover:bg-white cursor-pointer"
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-white/95 text-slate-900 shadow-md hover:bg-white active:scale-95 transition-transform cursor-pointer touch-manipulation"
                 aria-label="Favorit"
               >
                 <Heart
@@ -524,67 +590,86 @@ export function PropertyDetailClient({
             </div>
           </div>
 
-          {/* Section Jump Tabs */}
+          {/* Section Tabs */}
           <div className="mt-6 flex items-center gap-6 border-b border-slate-100 text-sm font-semibold overflow-x-auto no-scrollbar">
             {[
-              { id: "tentang", label: "Tentang", href: "#tentang-kos" },
-              { id: "fasilitas", label: "Fasilitas", href: "#fasilitas-kos" },
-              { id: "kamar", label: `Kamar (${rooms.length})`, href: "#pilihan-kamar" },
-              { id: "lokasi", label: "Lokasi", href: "#lokasi-kos" },
+              { id: "tentang", label: "Tentang" },
+              { id: "fasilitas", label: "Fasilitas" },
+              { id: "kamar", label: `Kamar (${rooms.length})` },
+              { id: "lokasi", label: "Lokasi" },
             ].map((tab) => (
-              <a
+              <button
                 key={tab.id}
-                href={tab.href}
+                type="button"
                 onClick={() => setActiveTab(tab.id as typeof activeTab)}
                 className={cn(
-                  "pb-3 border-b-2 transition-colors whitespace-nowrap",
+                  "pb-3 border-b-2 transition-colors whitespace-nowrap cursor-pointer",
                   activeTab === tab.id
                     ? "border-[#0F5BFF] text-[#0F5BFF]"
                     : "border-transparent text-slate-500 hover:text-slate-900"
                 )}
               >
                 {tab.label}
-              </a>
+              </button>
             ))}
           </div>
 
-          {/* Description */}
-          <div id="tentang-kos" className="mt-5 space-y-2">
-            <h2 className="text-base font-bold text-zinc-900">Tentang Kos</h2>
-            <p className={cn("text-sm text-zinc-600 leading-relaxed whitespace-pre-line", !expandedDesc && "line-clamp-3")}>
-              {property.description}
-            </p>
-            {property.description.length > 180 && (
-              <button
-                type="button"
-                onClick={() => setExpandedDesc((v) => !v)}
-                className="text-xs font-semibold text-[#0F5BFF] hover:underline cursor-pointer"
-              >
-                {expandedDesc ? "Tampilkan lebih sedikit" : "Selengkapnya"}
-              </button>
-            )}
-          </div>
+          {/* Description & Rules */}
+          {activeTab === "tentang" && (
+            <div id="tentang-kos" className="mt-5 space-y-5">
+              <div className="space-y-2">
+                <h2 className="text-base font-bold text-zinc-900">Tentang Kos</h2>
+                <p className={cn("text-sm text-zinc-600 leading-relaxed whitespace-pre-line", !expandedDesc && "line-clamp-3")}>
+                  {property.description}
+                </p>
+                {property.description.length > 180 && (
+                  <button
+                    type="button"
+                    onClick={() => setExpandedDesc((v) => !v)}
+                    className="text-xs font-semibold text-[#0F5BFF] hover:underline cursor-pointer"
+                  >
+                    {expandedDesc ? "Tampilkan lebih sedikit" : "Selengkapnya"}
+                  </button>
+                )}
+              </div>
+
+              {property.rules && (
+                <div className="space-y-2 border-t border-zinc-100 pt-5">
+                  <div className="flex items-center gap-2">
+                    <ShieldAlert className="h-4 w-4 text-zinc-700" />
+                    <h2 className="text-base font-bold text-zinc-900">Peraturan Kos</h2>
+                  </div>
+                  <p className="text-sm text-zinc-600 whitespace-pre-line">{property.rules}</p>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Facilities */}
-          {property.property_facilities && property.property_facilities.length > 0 && (
-            <div id="fasilitas-kos" className="mt-6 space-y-3 border-t border-slate-100 pt-5">
+          {activeTab === "fasilitas" && (
+            <div id="fasilitas-kos" className="mt-5 space-y-3">
               <h2 className="text-base font-bold text-zinc-900">Fasilitas Umum</h2>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                {property.property_facilities.map((pf) => (
-                  <div
-                    key={pf.facilities.id}
-                    className="flex items-center gap-2 rounded-2xl border border-zinc-100 bg-zinc-50 px-3 py-2.5 text-xs font-medium text-zinc-800"
-                  >
-                    <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-                    <span>{pf.facilities.name}</span>
-                  </div>
-                ))}
-              </div>
+              {property.property_facilities && property.property_facilities.length > 0 ? (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                  {property.property_facilities.map((pf) => (
+                    <div
+                      key={pf.facilities.id}
+                      className="flex items-center gap-2 rounded-2xl border border-zinc-100 bg-zinc-50 px-3 py-2.5 text-xs font-medium text-zinc-800"
+                    >
+                      <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                      <span>{pf.facilities.name}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-zinc-500">Belum ada fasilitas umum yang ditambahkan.</p>
+              )}
             </div>
           )}
 
           {/* Room List (Live Synced!) */}
-          <div id="pilihan-kamar" className="mt-6 space-y-3 border-t border-slate-100 pt-5">
+          {activeTab === "kamar" && (
+          <div id="pilihan-kamar" className="mt-5 space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-bold text-zinc-900">Pilihan Kamar ({rooms.length})</h2>
               <span className="text-xs text-zinc-500">Ketersediaan realtime</span>
@@ -662,43 +747,42 @@ export function PropertyDetailClient({
               </div>
             )}
           </div>
-
-          {/* Rules */}
-          {property.rules && (
-            <div className="mt-6 space-y-2 border-t border-zinc-100 pt-5">
-              <div className="flex items-center gap-2">
-                <ShieldAlert className="h-4 w-4 text-zinc-700" />
-                <h2 className="text-base font-bold text-zinc-900">Peraturan Kos</h2>
-              </div>
-              <p className="text-sm text-zinc-600 whitespace-pre-line">{property.rules}</p>
-            </div>
           )}
 
           {/* Location Map Link */}
-          <div id="lokasi-kos" className="mt-6 space-y-2 border-t border-slate-100 pt-5">
-            <h2 className="text-base font-bold text-slate-900">Lokasi</h2>
-            <p className="text-sm text-slate-600">
-              {property.address}, {property.district}, {property.city} {property.province}
-            </p>
-            <a
-              href={
-                property.latitude && property.longitude
-                  ? `https://www.google.com/maps?q=${property.latitude},${property.longitude}`
-                  : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-                      `${property.address} ${property.district} ${property.city}`
-                    )}`
-              }
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-2xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50"
-            >
-              <MapPin className="h-4 w-4 text-[#0F5BFF]" />
-              Buka di Google Maps
-            </a>
-          </div>
+          {activeTab === "lokasi" && (
+            <div id="lokasi-kos" className="mt-5 space-y-2">
+              <h2 className="text-base font-bold text-slate-900">Lokasi</h2>
+              <p className="text-sm text-slate-600">
+                {property.address}, {property.district}, {property.city} {property.province}
+              </p>
+              <a
+                href={
+                  property.latitude && property.longitude
+                    ? `https://www.google.com/maps?q=${property.latitude},${property.longitude}`
+                    : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                        `${property.address} ${property.district} ${property.city}`
+                      )}`
+                }
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-2xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+              >
+                <MapPin className="h-4 w-4 text-[#0F5BFF]" />
+                Buka di Google Maps
+              </a>
+            </div>
+          )}
 
-          <div className="mt-6 border-t border-slate-100 pt-4 flex items-center justify-between">
-            <p className="text-xs text-slate-400">Menemukan info tidak sesuai?</p>
+          <div className="mt-6 border-t border-slate-100 pt-4 flex flex-wrap items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => setComplaintOpen(true)}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700 hover:underline cursor-pointer"
+            >
+              <MessageSquareWarning className="h-3.5 w-3.5" />
+              Komplain ke Pemilik Kos
+            </button>
             <button
               type="button"
               onClick={() => setReportOpen(true)}
@@ -786,35 +870,38 @@ export function PropertyDetailClient({
       </div>
 
       {/* Sticky Bottom Action Bar (Mobile & Tablet) */}
-      <div className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur-md px-4 py-3 lg:hidden">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4">
-          <div>
-            <p className="text-xs text-slate-500">Harga mulai</p>
-            <p className="text-lg font-extrabold text-[#0F5BFF]">
+      <div className="fixed bottom-0 left-0 right-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur-md px-4 py-3 lg:hidden">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[11px] text-slate-500">Harga mulai</p>
+            <p className="text-base sm:text-lg font-extrabold text-[#0F5BFF] whitespace-nowrap">
               {property.min_price > 0 ? formatRupiah(property.min_price) : "Hubungi Pemilik"}
               {property.min_price > 0 && (
                 <span className="text-xs font-normal text-slate-500"> /bln</span>
               )}
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <Button
+              type="button"
               size="sm"
               variant="outline"
               onClick={() => openWhatsAppInquiry()}
-              className="rounded-full"
+              aria-label="Chat Pemilik"
+              className="h-11 w-11 p-0 rounded-full shrink-0 touch-manipulation"
             >
               <MessageCircle className="h-4 w-4" />
             </Button>
             <Button
+              type="button"
               size="lg"
               style={{ backgroundColor: brand?.primary_color || "#0F5BFF" }}
               onClick={() => openBookingModal()}
               disabled={rooms.length === 0}
-              className="gap-2 rounded-full px-5 shadow-md shadow-blue-500/25"
+              className="h-11 gap-2 rounded-full px-4 sm:px-5 whitespace-nowrap shrink-0 shadow-md shadow-blue-500/25 touch-manipulation"
             >
-              <CalendarDays className="h-4 w-4" />
-              Ajukan Sewa
+              <CalendarDays className="h-4 w-4 shrink-0" />
+              <span>Ajukan Sewa</span>
             </Button>
           </div>
         </div>
@@ -959,6 +1046,80 @@ export function PropertyDetailClient({
           />
           <Button type="submit" variant="danger" className="w-full" isLoading={submittingReport}>
             Kirim Laporan ke Admin
+          </Button>
+        </form>
+      </Modal>
+
+      {/* Complaint Modal (Komplain ke Pemilik Kos) */}
+      <Modal
+        open={complaintOpen}
+        onClose={() => setComplaintOpen(false)}
+        title="Komplain ke Pemilik Kos"
+        description={`Keluhan langsung diteruskan ke pengelola ${property.title}.`}
+      >
+        <form onSubmit={handleSendComplaint} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Select
+              label="Kamar (Opsional)"
+              value={complaintRoomId}
+              onChange={(e) => setComplaintRoomId(e.target.value)}
+            >
+              <option value="">Area Umum / Kos</option>
+              {rooms.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name}
+                </option>
+              ))}
+            </Select>
+            <Select
+              label="Kategori Keluhan"
+              value={complaintCategory}
+              onChange={(e) => setComplaintCategory(e.target.value)}
+            >
+              <option value="Listrik & AC">Listrik &amp; AC</option>
+              <option value="Air & Sanitasi">Air &amp; Sanitasi</option>
+              <option value="Wi-Fi & Internet">Wi-Fi &amp; Internet</option>
+              <option value="Kebersihan & Fasilitas">Kebersihan &amp; Fasilitas</option>
+              <option value="Keamanan & Lainnya">Keamanan &amp; Lainnya</option>
+            </Select>
+          </div>
+
+          <Input
+            label="Judul Keluhan"
+            required
+            placeholder="Contoh: AC kamar tidak dingin sejak kemarin"
+            value={complaintTitle}
+            onChange={(e) => setComplaintTitle(e.target.value)}
+          />
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Input
+              label="Nama Lengkap"
+              required
+              placeholder="Siti Rahma"
+              value={complaintName}
+              onChange={(e) => setComplaintName(e.target.value)}
+            />
+            <Input
+              label="Nomor WhatsApp"
+              required
+              placeholder="081234567890"
+              value={complaintWa}
+              onChange={(e) => setComplaintWa(e.target.value)}
+            />
+          </div>
+
+          <Textarea
+            label="Detail Keluhan"
+            rows={3}
+            required
+            placeholder="Jelaskan kendala agar pemilik kos bisa segera menindaklanjuti..."
+            value={complaintDesc}
+            onChange={(e) => setComplaintDesc(e.target.value)}
+          />
+
+          <Button type="submit" className="w-full" isLoading={submittingComplaint}>
+            Kirim Komplain ke Pemilik
           </Button>
         </form>
       </Modal>
