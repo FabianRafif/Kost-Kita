@@ -23,8 +23,9 @@ import {
   Flag,
   MessageSquareWarning,
 } from "lucide-react";
-import { buildWhatsAppUrl, cn, formatRupiah } from "@/lib/utils";
+import { buildWhatsAppUrl, cn, formatDateID, formatRupiah } from "@/lib/utils";
 import type { Property, PropertyBrand, Room } from "@/types/database";
+import type { PropertyReviewRow } from "@/app/api/reviews/route";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Modal } from "@/components/ui/modal";
@@ -35,6 +36,7 @@ interface PropertyDetailClientProps {
   initialProperty: Property;
   brand: PropertyBrand | null;
   initialRooms: Room[];
+  initialReviews?: PropertyReviewRow[];
   initialIsFavorited: boolean;
   userId: string | null;
 }
@@ -43,6 +45,7 @@ export function PropertyDetailClient({
   initialProperty,
   brand,
   initialRooms,
+  initialReviews = [],
   initialIsFavorited,
   userId,
 }: PropertyDetailClientProps) {
@@ -51,10 +54,13 @@ export function PropertyDetailClient({
 
   const [property] = React.useState<Property>(initialProperty);
   const [rooms] = React.useState<Room[]>(initialRooms);
+  const [reviews, setReviews] = React.useState<PropertyReviewRow[]>(initialReviews);
+  const [avgRating, setAvgRating] = React.useState<number>(Number(initialProperty.avg_rating ?? 0));
+  const [reviewCount, setReviewCount] = React.useState<number>(Number(initialProperty.review_count ?? 0));
   const [isFavorited, setIsFavorited] = React.useState(initialIsFavorited);
   const [activePhotoIndex, setActivePhotoIndex] = React.useState(0);
   const [expandedDesc, setExpandedDesc] = React.useState(false);
-  const [activeTab, setActiveTab] = React.useState<"tentang" | "fasilitas" | "kamar" | "lokasi">("tentang");
+  const [activeTab, setActiveTab] = React.useState<"tentang" | "fasilitas" | "kamar" | "lokasi" | "ulasan">("tentang");
   const [frameSize, setFrameSize] = React.useState<{ width: number; height: number } | null>(null);
   const carouselRef = React.useRef<HTMLDivElement | null>(null);
   const imgRefs = React.useRef<(HTMLImageElement | null)[]>([]);
@@ -222,6 +228,60 @@ export function PropertyDetailClient({
     }
   };
 
+  // Review Modal (Ulasan & Rating Penghuni)
+  const [reviewOpen, setReviewOpen] = React.useState(false);
+  const [reviewRating, setReviewRating] = React.useState(5);
+  const [reviewRoomName, setReviewRoomName] = React.useState("");
+  const [reviewComment, setReviewComment] = React.useState("");
+  const [submittingReview, setSubmittingReview] = React.useState(false);
+
+  const openReviewModal = () => {
+    if (!userId) {
+      toast({
+        title: "Masuk untuk memberi ulasan",
+        description: "Silakan login terlebih dahulu untuk menulis ulasan penghuni.",
+        type: "info",
+      });
+      return;
+    }
+    setReviewOpen(true);
+  };
+
+  const handleSendReview = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmittingReview(true);
+    try {
+      const res = await fetch("/api/reviews", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          property_id: property.id,
+          rating: reviewRating,
+          room_name: reviewRoomName,
+          comment: reviewComment,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast({ title: "Gagal mengirim ulasan", description: data.error, type: "error" });
+        return;
+      }
+      if (data.reviews) setReviews(data.reviews);
+      if (typeof data.avg_rating === "number") setAvgRating(data.avg_rating);
+      if (typeof data.review_count === "number") setReviewCount(data.review_count);
+      setReviewOpen(false);
+      setReviewComment("");
+      setActiveTab("ulasan");
+      toast({
+        title: "Ulasan berhasil disimpan",
+        description: "Terima kasih sudah berbagi pengalaman menghuni kos ini!",
+        type: "success",
+      });
+    } finally {
+      setSubmittingReview(false);
+    }
+  };
+
   const handleSendReport = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmittingReport(true);
@@ -257,21 +317,52 @@ export function PropertyDetailClient({
     return Array.from(new Set([...propImgs, ...roomImgs]));
   }, [property.property_images, rooms]);
 
-  // Live SSE room & property sync
+  const syncReviews = React.useCallback(async () => {
+    try {
+      const res = await fetch(`/api/reviews?property_id=${encodeURIComponent(property.id)}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      if (Array.isArray(data.reviews)) {
+        const list = data.reviews as PropertyReviewRow[];
+        setReviews(list);
+        setReviewCount(list.length);
+        if (list.length > 0) {
+          const avg = list.reduce((sum, r) => sum + Number(r.rating), 0) / list.length;
+          setAvgRating(Math.round(avg * 10) / 10);
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }, [property.id]);
+
+  // Live SSE + Polling sync for Vercel serverless & mobile
   React.useEffect(() => {
     const es = new EventSource("/api/realtime/stream");
     es.onmessage = async (e) => {
       try {
         const evt = JSON.parse(e.data);
         if (["rooms", "marketplace"].includes(evt.topic)) {
+          void syncReviews();
           router.refresh();
         }
       } catch {
         // ignore
       }
     };
-    return () => es.close();
-  }, [router]);
+    const interval = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void syncReviews();
+      }
+    }, 6000);
+    const onFocus = () => void syncReviews();
+    window.addEventListener("focus", onFocus);
+    return () => {
+      es.close();
+      clearInterval(interval);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [router, syncReviews]);
 
   const handleToggleFavorite = async () => {
     if (!userId) {
@@ -531,12 +622,18 @@ export function PropertyDetailClient({
               </div>
             </div>
             <div className="flex items-center gap-2">
-              {Number(property.avg_rating) > 0 && (
-                <Badge variant="outline" className="py-1 px-3">
-                  <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-                  <span>{Number(property.avg_rating).toFixed(1)}</span>
-                  <span className="text-zinc-400">({property.review_count})</span>
-                </Badge>
+              {avgRating > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("ulasan")}
+                  className="cursor-pointer"
+                >
+                  <Badge variant="outline" className="py-1 px-3 hover:border-amber-300">
+                    <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                    <span>{avgRating.toFixed(1)}</span>
+                    <span className="text-zinc-400">({reviewCount})</span>
+                  </Badge>
+                </button>
               )}
               <Badge variant={property.available_rooms > 0 ? "success" : "danger"}>
                 {property.available_rooms > 0
@@ -597,6 +694,7 @@ export function PropertyDetailClient({
               { id: "fasilitas", label: "Fasilitas" },
               { id: "kamar", label: `Kamar (${rooms.length})` },
               { id: "lokasi", label: "Lokasi" },
+              { id: "ulasan", label: `Ulasan (${reviews.length})` },
             ].map((tab) => (
               <button
                 key={tab.id}
@@ -771,6 +869,93 @@ export function PropertyDetailClient({
                 <MapPin className="h-4 w-4 text-[#0F5BFF]" />
                 Buka di Google Maps
               </a>
+            </div>
+          )}
+
+          {/* Ulasan & Rating Asli Penghuni */}
+          {activeTab === "ulasan" && (
+            <div id="ulasan-kos" className="mt-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-slate-50 p-4">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-100 text-amber-600 font-extrabold text-lg">
+                    {reviews.length > 0
+                      ? (
+                          reviews.reduce((acc, r) => acc + Number(r.rating), 0) /
+                          reviews.length
+                        ).toFixed(1)
+                      : avgRating > 0
+                      ? avgRating.toFixed(1)
+                      : "0.0"}
+                  </div>
+                  <div>
+                    <p className="text-sm font-bold text-slate-900">Rating &amp; Ulasan Penghuni</p>
+                    <p className="text-xs text-slate-500">
+                      {reviews.length} ulasan tertulis · Skor rata-rata {avgRating.toFixed(1)} / 5
+                    </p>
+                  </div>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={openReviewModal}
+                  className="rounded-full"
+                >
+                  <Star className="h-3.5 w-3.5" />
+                  Tulis Ulasan
+                </Button>
+              </div>
+
+              {reviews.length === 0 ? (
+                <p className="text-sm text-zinc-500">
+                  Belum ada ulasan tertulis untuk kos ini. Jadilah penghuni pertama yang membagikan pengalaman!
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {reviews.map((rev) => (
+                    <div
+                      key={rev.id}
+                      className="rounded-2xl border border-slate-100 bg-white p-4 space-y-2 shadow-2xs"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-bold text-slate-900">
+                            {rev.reviewer_name}
+                          </span>
+                          {rev.is_verified_tenant && (
+                            <Badge variant="success">Penghuni Terverifikasi</Badge>
+                          )}
+                          {rev.room_name && (
+                            <span className="text-xs text-slate-500">· {rev.room_name}</span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-0.5">
+                          {[1, 2, 3, 4, 5].map((star) => (
+                            <Star
+                              key={star}
+                              className={cn(
+                                "h-3.5 w-3.5",
+                                star <= rev.rating
+                                  ? "fill-amber-400 text-amber-400"
+                                  : "text-slate-200"
+                              )}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                      <p className="text-sm text-slate-600 leading-relaxed">{rev.comment}</p>
+                      {rev.owner_reply && (
+                        <div className="rounded-xl bg-slate-50 p-3 text-xs text-slate-700 border border-slate-100">
+                          <span className="font-bold">Balasan Pemilik Kos: </span>
+                          {rev.owner_reply}
+                        </div>
+                      )}
+                      <p className="text-[11px] text-slate-400">
+                        {formatDateID(rev.created_at)}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
@@ -1120,6 +1305,70 @@ export function PropertyDetailClient({
 
           <Button type="submit" className="w-full" isLoading={submittingComplaint}>
             Kirim Komplain ke Pemilik
+          </Button>
+        </form>
+      </Modal>
+
+      {/* Review Modal */}
+      <Modal
+        open={reviewOpen}
+        onClose={() => setReviewOpen(false)}
+        title="Tulis Ulasan Kos"
+        description={`Bagikan pengalamanmu tinggal di ${property.title}.`}
+      >
+        <form onSubmit={handleSendReview} className="space-y-4">
+          <div>
+            <p className="text-xs font-semibold text-slate-700 mb-2">Pilih Rating Bintang</p>
+            <div className="flex items-center gap-2">
+              {[1, 2, 3, 4, 5].map((star) => (
+                <button
+                  key={star}
+                  type="button"
+                  onClick={() =>
+                    setReviewRating((prev) => (prev === star && star > 1 ? star - 1 : star))
+                  }
+                  className="p-1 cursor-pointer transition-transform active:scale-95"
+                  aria-label={`${star} bintang`}
+                >
+                  <Star
+                    className={cn(
+                      "h-7 w-7",
+                      star <= reviewRating
+                        ? "fill-amber-400 text-amber-400"
+                        : "text-slate-300"
+                    )}
+                  />
+                </button>
+              ))}
+              <span className="ml-2 text-sm font-bold text-slate-700">{reviewRating} / 5</span>
+            </div>
+          </div>
+
+          <Select
+            label="Kamar yang Ditempati (Opsional)"
+            value={reviewRoomName}
+            onChange={(e) => setReviewRoomName(e.target.value)}
+          >
+            <option value="">Umum / Tidak menyebutkan kamar</option>
+            {rooms.map((r) => (
+              <option key={r.id} value={r.name}>
+                {r.name}
+              </option>
+            ))}
+          </Select>
+
+          <Textarea
+            label="Ulasan Kamu"
+            rows={3}
+            required
+            minLength={5}
+            placeholder="Ceritakan kebersihan, kenyamanan, fasilitas, dan respon pemilik kos..."
+            value={reviewComment}
+            onChange={(e) => setReviewComment(e.target.value)}
+          />
+
+          <Button type="submit" className="w-full" isLoading={submittingReview}>
+            Kirim Ulasan
           </Button>
         </form>
       </Modal>

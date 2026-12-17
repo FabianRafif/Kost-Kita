@@ -126,7 +126,7 @@ export function MarketplaceClient({
     }
   }, []);
 
-  // Live SSE Realtime Subscription (deferred slightly so initial paint/LCP completes first)
+  // Live SSE + Polling Sync (works across Vercel serverless & mobile without refresh)
   React.useEffect(() => {
     let es: EventSource | null = null;
     const timer = setTimeout(() => {
@@ -146,8 +146,22 @@ export function MarketplaceClient({
       };
     }, 1500);
 
+    const interval = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void fetchLatestProperties();
+        void fetchPromoAndRunningText();
+      }
+    }, 10000);
+    const onFocus = () => {
+      void fetchLatestProperties();
+      void fetchPromoAndRunningText();
+    };
+    window.addEventListener("focus", onFocus);
+
     return () => {
       clearTimeout(timer);
+      clearInterval(interval);
+      window.removeEventListener("focus", onFocus);
       es?.close();
     };
   }, [fetchLatestProperties, fetchPromoAndRunningText]);

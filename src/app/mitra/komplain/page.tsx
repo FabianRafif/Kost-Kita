@@ -65,7 +65,18 @@ export default function MitraKomplainPage() {
         // ignore
       }
     };
-    return () => es.close();
+    const interval = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void loadComplaints();
+      }
+    }, 5000);
+    const onFocus = () => void loadComplaints();
+    window.addEventListener("focus", onFocus);
+    return () => {
+      es.close();
+      clearInterval(interval);
+      window.removeEventListener("focus", onFocus);
+    };
   }, [loadComplaints]);
 
   const handleQuickStatus = async (id: string, status: "open" | "in_progress" | "resolved") => {

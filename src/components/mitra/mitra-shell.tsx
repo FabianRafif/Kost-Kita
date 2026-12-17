@@ -23,6 +23,7 @@ import {
   X,
   ExternalLink,
   MessageSquareWarning,
+  Star,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -33,6 +34,7 @@ const MITRA_NAV = [
   { href: "/mitra/kamar", label: "Data Kamar", icon: DoorOpen },
   { href: "/mitra/penghuni", label: "Penghuni & Booking", icon: UserCheck },
   { href: "/mitra/komplain", label: "Komplain Penghuni", icon: MessageSquareWarning },
+  { href: "/mitra/ulasan", label: "Ulasan Penghuni", icon: Star },
   { href: "/mitra/tagihan", label: "Tagihan & QR Kamar", icon: Receipt },
   { href: "/mitra/keuangan", label: "Laporan Keuangan", icon: Wallet },
   { href: "/mitra/galeri", label: "Galeri Foto", icon: Images },
