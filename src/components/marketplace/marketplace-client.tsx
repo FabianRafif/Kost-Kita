@@ -867,18 +867,58 @@ export function MarketplaceClient({
       )}
 
       {/* Footer */}
-      <footer className="border-t border-zinc-100 pt-8 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <BrandLogo size="sm" />
-        <div className="flex flex-wrap items-center gap-5 text-xs font-medium text-zinc-500">
-          <a href="#daftar-kos" className="hover:text-[#16325B]">Cari Kos</a>
-          <Link href="/favorit" className="hover:text-[#16325B]">Favorit</Link>
-          <Link href="/bandingkan" className="hover:text-[#16325B]">Bandingkan</Link>
-          <Link href="/login" className="hover:text-[#16325B]">Masuk</Link>
-          <Link href="/register" className="hover:text-[#F97316] font-semibold">Daftar Mitra</Link>
+      <footer className="border-t border-slate-100 pt-8 pb-6 space-y-6">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+          <div className="md:col-span-6 space-y-3">
+            <BrandLogo size="sm" />
+            <div className="space-y-1">
+              <p className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                Tentang Kami
+              </p>
+              <p className="text-xs leading-relaxed text-slate-600 max-w-md">
+                Kost Kita adalah platform pencarian dan manajemen kos modern yang menghubungkan pencari kos langsung dengan pemilik terpercaya, lengkap dengan cek kamar realtime, pengajuan sewa online, dan pembayaran QR unik per kamar.
+              </p>
+            </div>
+          </div>
+
+          <div className="md:col-span-3 space-y-2.5">
+            <p className="text-xs font-bold uppercase tracking-wider text-slate-700">
+              Menu Utama
+            </p>
+            <div className="flex flex-wrap md:flex-col gap-x-5 gap-y-2 text-xs font-medium text-slate-600">
+              <a href="#daftar-kos" className="hover:text-[#0F5BFF]">Cari Kos</a>
+              <Link href="/favorit" className="hover:text-[#0F5BFF]">Favorit</Link>
+              <Link href="/bandingkan" className="hover:text-[#0F5BFF]">Bandingkan</Link>
+              <Link href="/login" className="hover:text-[#0F5BFF]">Masuk</Link>
+              <Link href="/register" className="text-[#E85D24] hover:underline font-semibold">Daftar Mitra</Link>
+            </div>
+          </div>
+
+          <div className="md:col-span-3 space-y-2.5">
+            <p className="text-xs font-bold uppercase tracking-wider text-slate-700">
+              Layanan &amp; Keamanan
+            </p>
+            <ul className="space-y-1.5 text-xs text-slate-600">
+              <li className="flex items-center gap-1.5">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                <span>Terhubung langsung ke pemilik kos</span>
+              </li>
+              <li className="flex items-center gap-1.5">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                <span>Tagihan &amp; QR kamar transparan</span>
+              </li>
+              <li className="flex items-center gap-1.5">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                <span>Komplain penghuni terpantau</span>
+              </li>
+            </ul>
+          </div>
         </div>
-        <p className="text-xs text-zinc-400">
-          © {new Date().getFullYear()} Kost Kita. All rights reserved.
-        </p>
+
+        <div className="border-t border-slate-100 pt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-500">
+          <p>© {new Date().getFullYear()} Kost Kita. All rights reserved.</p>
+          <p>Hunian Aman &amp; Nyaman di Seluruh Indonesia</p>
+        </div>
       </footer>
 
       {/* Filter Modal */}
