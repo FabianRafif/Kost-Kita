@@ -77,30 +77,46 @@ export default function ProfilPage() {
 
   React.useEffect(() => {
     const load = async () => {
-      const res = await fetch("/api/auth/me");
-      if (!res.ok) {
-        router.push("/login?next=/profil");
-        return;
+      try {
+        let res = await fetch("/api/auth/me");
+        if (!res.ok && res.status !== 401) {
+          await new Promise((r) => setTimeout(r, 300));
+          res = await fetch("/api/auth/me");
+        }
+        if (res.status === 401) {
+          router.push("/login?next=/profil");
+          return;
+        }
+        if (!res.ok) {
+          setLoading(false);
+          toast({
+            title: "Koneksi lambat",
+            description: "Gagal memuat data profil, silakan tarik untuk refresh.",
+            type: "error",
+          });
+          return;
+        }
+        const data = await res.json();
+        const user = data.user;
+        setEmail(user?.email ?? "");
+        setRole(user?.role ?? "public");
+        if (user?.profile) {
+          setFullName(user.profile.full_name ?? "");
+          setPhone(user.profile.phone ?? "");
+          setCity(user.profile.city ?? "");
+        }
+        await loadBookings();
+        const cRes = await fetch("/api/complaints");
+        if (cRes.ok) {
+          const cData = await cRes.json();
+          setComplaints(cData.complaints ?? []);
+        }
+      } finally {
+        setLoading(false);
       }
-      const data = await res.json();
-      const user = data.user;
-      setEmail(user?.email ?? "");
-      setRole(user?.role ?? "public");
-      if (user?.profile) {
-        setFullName(user.profile.full_name ?? "");
-        setPhone(user.profile.phone ?? "");
-        setCity(user.profile.city ?? "");
-      }
-      await loadBookings();
-      const cRes = await fetch("/api/complaints");
-      if (cRes.ok) {
-        const cData = await cRes.json();
-        setComplaints(cData.complaints ?? []);
-      }
-      setLoading(false);
     };
     void load();
-  }, [router, loadBookings]);
+  }, [router, loadBookings, toast]);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();

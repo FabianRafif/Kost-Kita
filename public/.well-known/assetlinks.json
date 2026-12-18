@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "id.kostkita.app",
+      "sha256_cert_fingerprints": [
+        "93:00:1F:94:D2:FA:90:18:08:E5:F6:6F:DE:52:F3:12:16:D2:DE:39:37:4C:F1:03:34:47:68:16:05:20:88:0C"
+      ]
+    }
+  }
+]

@@ -8,6 +8,8 @@ import { EmptyState } from "@/components/ui/states";
 import { Button } from "@/components/ui/button";
 import type { Property, PropertyImage } from "@/types/database";
 
+export const dynamic = "force-dynamic";
+
 export default async function FavoritPage() {
   const userCtx = await getCurrentUserContext();
   let properties: Property[] = [];

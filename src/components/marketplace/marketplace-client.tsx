@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import {
   Search,
   SlidersHorizontal,
@@ -73,6 +74,7 @@ export function MarketplaceClient({
   const [compareIds, setCompareIds] = React.useState<string[]>([]);
 
   // Search & Filters
+  const router = useRouter();
   const [searchQuery, setSearchQuery] = React.useState("");
   const [selectedCity, setSelectedCity] = React.useState("");
   const [selectedCategory, setSelectedCategory] = React.useState("all");
@@ -151,7 +153,7 @@ export function MarketplaceClient({
         void fetchLatestProperties();
         void fetchPromoAndRunningText();
       }
-    }, 10000);
+    }, 30000);
     const onFocus = () => {
       void fetchLatestProperties();
       void fetchPromoAndRunningText();
@@ -180,11 +182,24 @@ export function MarketplaceClient({
     setFavoriteIds((prev) =>
       exists ? prev.filter((id) => id !== propertyId) : [...prev, propertyId]
     );
-    await fetch("/api/marketplace/favorites", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ property_id: propertyId }),
-    });
+    try {
+      const res = await fetch("/api/marketplace/favorites", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ property_id: propertyId }),
+      });
+      if (!res.ok) {
+        setFavoriteIds((prev) =>
+          exists ? [...prev, propertyId] : prev.filter((id) => id !== propertyId)
+        );
+        return;
+      }
+      router.refresh();
+    } catch {
+      setFavoriteIds((prev) =>
+        exists ? [...prev, propertyId] : prev.filter((id) => id !== propertyId)
+      );
+    }
   };
 
   const toggleCompare = (property: Property) => {
@@ -881,7 +896,7 @@ export function MarketplaceClient({
       )}
 
       {/* Footer */}
-      <footer className="border-t border-slate-100 pt-8 pb-6 space-y-6">
+      <footer className="border-t border-slate-100 pt-8 pb-24 md:pb-6 space-y-6">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
           <div className="md:col-span-6 space-y-3">
             <BrandLogo size="sm" />

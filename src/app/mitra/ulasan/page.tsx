@@ -49,7 +49,7 @@ export default function MitraUlasanPage() {
       if (document.visibilityState === "visible") {
         void loadReviews();
       }
-    }, 5000);
+    }, 15000);
     const onFocus = () => void loadReviews();
     window.addEventListener("focus", onFocus);
     return () => {

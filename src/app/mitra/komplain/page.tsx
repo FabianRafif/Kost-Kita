@@ -69,7 +69,7 @@ export default function MitraKomplainPage() {
       if (document.visibilityState === "visible") {
         void loadComplaints();
       }
-    }, 5000);
+    }, 15000);
     const onFocus = () => void loadComplaints();
     window.addEventListener("focus", onFocus);
     return () => {

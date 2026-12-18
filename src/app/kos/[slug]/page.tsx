@@ -1,11 +1,56 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getCurrentUserContext } from "@/lib/auth/session";
 import { query, queryOne } from "@/lib/db/mysql";
 import { getPropertyDetailBySlug } from "@/lib/db/queries";
+import { formatRupiah } from "@/lib/utils";
 import { PropertyDetailClient } from "@/components/marketplace/property-detail-client";
 import type { PropertyReviewRow } from "@/app/api/reviews/route";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const { property } = await getPropertyDetailBySlug(slug);
+  if (!property) {
+    return { title: "Kos Tidak Ditemukan — KostKita" };
+  }
+
+  const rawImg =
+    property.property_images?.find((i) => i.is_primary)?.image_url ??
+    property.property_images?.[0]?.image_url ??
+    "/images/hero-kost.jpg";
+  const imageUrl = rawImg.startsWith("http")
+    ? rawImg
+    : `https://kostkitaid-nu.vercel.app${rawImg.startsWith("/") ? rawImg : `/${rawImg}`}`;
+
+  const priceText =
+    property.min_price > 0 ? `Mulai ${formatRupiah(property.min_price)}/bln` : "Hubungi Pemilik";
+  const description = `${property.district}, ${property.city} · ${priceText} · ${property.available_rooms} kamar tersedia`;
+
+  return {
+    title: `${property.title} — KostKita`,
+    description,
+    openGraph: {
+      title: property.title,
+      description,
+      url: `https://kostkitaid-nu.vercel.app/kos/${property.slug}`,
+      siteName: "KostKita",
+      images: [{ url: imageUrl, width: 1200, height: 630, alt: property.title }],
+      type: "website",
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: property.title,
+      description,
+      images: [imageUrl],
+    },
+  };
+}
 
 export default async function PropertyDetailPage({
   params,

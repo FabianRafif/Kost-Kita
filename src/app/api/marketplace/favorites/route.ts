@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import crypto from "crypto";
 import { getCurrentUserContext } from "@/lib/auth/session";
 import { execute, queryOne } from "@/lib/db/mysql";
@@ -19,12 +20,16 @@ export async function POST(req: Request) {
 
   if (existing) {
     await execute("DELETE FROM favorites WHERE id = ?", [existing.id]);
+    revalidatePath("/favorit");
+    revalidatePath("/");
     return NextResponse.json({ favorited: false });
   } else {
     await execute(
       "INSERT INTO favorites (id, user_id, property_id) VALUES (?, ?, ?)",
       [crypto.randomUUID(), ctx.userId, property_id]
     );
+    revalidatePath("/favorit");
+    revalidatePath("/");
     return NextResponse.json({ favorited: true });
   }
 }

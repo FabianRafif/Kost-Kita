@@ -61,58 +61,90 @@ export function PropertyDetailClient({
   const [activePhotoIndex, setActivePhotoIndex] = React.useState(0);
   const [expandedDesc, setExpandedDesc] = React.useState(false);
   const [activeTab, setActiveTab] = React.useState<"tentang" | "fasilitas" | "kamar" | "lokasi" | "ulasan">("tentang");
-  const [frameSize, setFrameSize] = React.useState<{ width: number; height: number } | null>(null);
-  const carouselRef = React.useRef<HTMLDivElement | null>(null);
-  const imgRefs = React.useRef<(HTMLImageElement | null)[]>([]);
-  const dragState = React.useRef<{ active: boolean; startX: number; scrollLeft: number }>({
+  const trackRef = React.useRef<HTMLDivElement | null>(null);
+  const thumbRefs = React.useRef<(HTMLButtonElement | null)[]>([]);
+  const gestureRef = React.useRef<{
+    active: boolean;
+    startX: number;
+    startY: number;
+    startTime: number;
+    lock: "none" | "x" | "y";
+    lastDx: number;
+  }>({
     active: false,
     startX: 0,
-    scrollLeft: 0,
+    startY: 0,
+    startTime: 0,
+    lock: "none",
+    lastDx: 0,
   });
 
-  const syncFrameToIndex = React.useCallback((idx: number) => {
-    const img = imgRefs.current[idx];
-    if (!img || !img.naturalWidth || !img.naturalHeight) return;
-    const maxW = Math.min(1024, window.innerWidth);
-    const maxH = Math.round(window.innerHeight * 0.78);
-    const scale = Math.min(maxW / img.naturalWidth, maxH / img.naturalHeight);
-    setFrameSize({
-      width: Math.round(img.naturalWidth * scale),
-      height: Math.round(img.naturalHeight * scale),
-    });
-  }, []);
-
-  React.useEffect(() => {
-    syncFrameToIndex(activePhotoIndex);
-    const onResize = () => syncFrameToIndex(activePhotoIndex);
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, [activePhotoIndex, syncFrameToIndex]);
+  const applyTrackTransform = (index: number, dxPx = 0, animate = false) => {
+    const track = trackRef.current;
+    if (!track) return;
+    track.style.transition = animate
+      ? "transform 280ms cubic-bezier(0.22, 1, 0.36, 1)"
+      : "none";
+    track.style.transform = `translate3d(calc(${-index * 100}% + ${dxPx}px), 0, 0)`;
+  };
 
   const scrollToPhoto = (idx: number) => {
-    const el = carouselRef.current;
-    if (!el) return;
     const clamped = Math.max(0, Math.min(idx, allPhotos.length - 1));
     setActivePhotoIndex(clamped);
-    syncFrameToIndex(clamped);
-    requestAnimationFrame(() => {
-      if (carouselRef.current) {
-        carouselRef.current.scrollTo({
-          left: clamped * carouselRef.current.clientWidth,
-          behavior: "smooth",
-        });
-      }
+    applyTrackTransform(clamped, 0, true);
+    thumbRefs.current[clamped]?.scrollIntoView({
+      behavior: "smooth",
+      inline: "nearest",
+      block: "nearest",
     });
   };
 
-  const handleCarouselScroll = () => {
-    const el = carouselRef.current;
-    if (!el || el.clientWidth === 0) return;
-    const idx = Math.round(el.scrollLeft / el.clientWidth);
-    if (idx !== activePhotoIndex && idx >= 0 && idx < allPhotos.length) {
-      setActivePhotoIndex(idx);
-      syncFrameToIndex(idx);
+  const beginSwipe = (clientX: number, clientY: number) => {
+    gestureRef.current = {
+      active: true,
+      startX: clientX,
+      startY: clientY,
+      startTime: performance.now(),
+      lock: "none",
+      lastDx: 0,
+    };
+    if (trackRef.current) {
+      trackRef.current.style.transition = "none";
     }
+  };
+
+  const moveSwipe = (clientX: number, clientY: number) => {
+    const g = gestureRef.current;
+    if (!g.active) return;
+    const dx = clientX - g.startX;
+    const dy = clientY - g.startY;
+    if (g.lock === "none") {
+      if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+      g.lock = Math.abs(dy) > Math.abs(dx) * 1.15 ? "y" : "x";
+    }
+    if (g.lock !== "x") return;
+
+    const atStart = activePhotoIndex === 0 && dx > 0;
+    const atEnd = activePhotoIndex === allPhotos.length - 1 && dx < 0;
+    const effectiveDx = atStart || atEnd ? dx * 0.28 : dx;
+    g.lastDx = effectiveDx;
+    applyTrackTransform(activePhotoIndex, effectiveDx, false);
+  };
+
+  const endSwipe = () => {
+    const g = gestureRef.current;
+    if (!g.active) return;
+    g.active = false;
+    if (g.lock !== "x") return;
+
+    const dt = Math.max(1, performance.now() - g.startTime);
+    const velocity = Math.abs(g.lastDx) / dt;
+    const width = trackRef.current?.clientWidth || 300;
+    let targetIdx = activePhotoIndex;
+    if (Math.abs(g.lastDx) > width * 0.14 || velocity > 0.25) {
+      targetIdx = g.lastDx < 0 ? activePhotoIndex + 1 : activePhotoIndex - 1;
+    }
+    scrollToPhoto(targetIdx);
   };
 
   // Inquiry Modal
@@ -239,9 +271,10 @@ export function PropertyDetailClient({
     if (!userId) {
       toast({
         title: "Masuk untuk memberi ulasan",
-        description: "Silakan login terlebih dahulu untuk menulis ulasan penghuni.",
+        description: "Mengarahkan ke halaman login...",
         type: "info",
       });
+      router.push(`/login?next=${encodeURIComponent(`/kos/${property.slug}`)}`);
       return;
     }
     setReviewOpen(true);
@@ -354,7 +387,7 @@ export function PropertyDetailClient({
       if (document.visibilityState === "visible") {
         void syncReviews();
       }
-    }, 6000);
+    }, 20000);
     const onFocus = () => void syncReviews();
     window.addEventListener("focus", onFocus);
     return () => {
@@ -368,17 +401,28 @@ export function PropertyDetailClient({
     if (!userId) {
       toast({
         title: "Masuk diperlukan",
-        description: "Silakan login untuk menyimpan kos favorit.",
+        description: "Mengarahkan ke halaman login...",
         type: "info",
       });
+      router.push(`/login?next=${encodeURIComponent(`/kos/${property.slug}`)}`);
       return;
     }
-    setIsFavorited((prev) => !prev);
-    await fetch("/api/marketplace/favorites", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ property_id: property.id }),
-    });
+    const nextState = !isFavorited;
+    setIsFavorited(nextState);
+    try {
+      const res = await fetch("/api/marketplace/favorites", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ property_id: property.id }),
+      });
+      if (!res.ok) {
+        setIsFavorited(!nextState);
+        return;
+      }
+      router.refresh();
+    } catch {
+      setIsFavorited(!nextState);
+    }
   };
 
   const openWhatsAppInquiry = (room?: Room) => {
@@ -427,13 +471,40 @@ export function PropertyDetailClient({
     }
   };
 
+  // Share Modal fallback (Desktop / WebView without navigator.share)
+  const [shareOpen, setShareOpen] = React.useState(false);
+
   const handleShare = async () => {
     const shareUrl = typeof window !== "undefined" ? window.location.href : "";
+    const shareText = "Cek detail & ketersediaan kamar kos ini di KostKita:";
+    const rawCover = allPhotos[0] || "/images/hero-kost.jpg";
+    const coverImageUrl = rawCover.startsWith("http")
+      ? rawCover
+      : `${typeof window !== "undefined" ? window.location.origin : "https://kostkitaid-nu.vercel.app"}${
+          rawCover.startsWith("/") ? rawCover : `/${rawCover}`
+        }`;
+
+    const androidBridge =
+      typeof window !== "undefined"
+        ? (
+            window as unknown as {
+              AndroidShare?: {
+                shareText: (t: string, m: string, u: string, img?: string) => void;
+              };
+            }
+          ).AndroidShare
+        : undefined;
+
+    if (androidBridge?.shareText) {
+      androidBridge.shareText(property.title, shareText, shareUrl, coverImageUrl);
+      return;
+    }
+
     if (typeof navigator !== "undefined" && navigator.share) {
       try {
         await navigator.share({
           title: property.title,
-          text: `Cek ${property.title} di KostKita`,
+          text: shareText,
           url: shareUrl,
         });
         return;
@@ -441,11 +512,17 @@ export function PropertyDetailClient({
         if ((err as Error)?.name === "AbortError") return;
       }
     }
+
+    setShareOpen(true);
+  };
+
+  const handleCopyShareLink = async () => {
+    const shareUrl = typeof window !== "undefined" ? window.location.href : "";
     try {
       await navigator.clipboard.writeText(shareUrl);
       toast({ title: "Link kos disalin", description: "Siap dibagikan ke teman!", type: "success" });
     } catch {
-      toast({ title: "Salin link kos", description: shareUrl, type: "info" });
+      toast({ title: "Salin link di kolom tersedia", type: "info" });
     }
   };
 
@@ -453,63 +530,71 @@ export function PropertyDetailClient({
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] pb-28 lg:pb-14">
-      {/* Top Hero Image Carousel (Swipeable + frame hugs exact client photo aspect ratio) */}
+      {/* Top Hero Image Carousel */}
       <div className="relative mx-auto max-w-6xl sm:pt-4 sm:px-6">
-        <div
-          className="relative mx-auto w-full overflow-hidden bg-slate-100 sm:rounded-3xl shadow-sm transition-[width,height] duration-300"
-          style={
-            frameSize
-              ? { width: `${frameSize.width}px`, height: `${frameSize.height}px`, maxWidth: "100%" }
-              : undefined
-          }
-        >
+        <div className="relative mx-auto w-full aspect-[4/3] sm:aspect-[16/10] max-h-[75vh] overflow-hidden bg-slate-100 sm:rounded-3xl shadow-sm">
           {allPhotos.length > 0 ? (
             <div
-              ref={carouselRef}
-              onScroll={handleCarouselScroll}
+              className="h-full w-full overflow-hidden touch-pan-y cursor-grab active:cursor-grabbing select-none"
+              onTouchStart={(e) => {
+                if (e.touches.length !== 1) return;
+                beginSwipe(e.touches[0].clientX, e.touches[0].clientY);
+              }}
+              onTouchMove={(e) => {
+                if (e.touches.length !== 1) return;
+                moveSwipe(e.touches[0].clientX, e.touches[0].clientY);
+              }}
+              onTouchEnd={() => endSwipe()}
+              onTouchCancel={() => endSwipe()}
               onPointerDown={(e) => {
-                if (e.pointerType !== "mouse") return;
-                const el = carouselRef.current;
-                if (!el) return;
-                dragState.current = {
-                  active: true,
-                  startX: e.clientX,
-                  scrollLeft: el.scrollLeft,
-                };
+                if (e.pointerType !== "mouse" || e.button !== 0) return;
+                beginSwipe(e.clientX, e.clientY);
+                try {
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                } catch {
+                  // Ignore
+                }
               }}
               onPointerMove={(e) => {
-                if (e.pointerType !== "mouse" || !dragState.current.active || !carouselRef.current) return;
-                const dx = e.clientX - dragState.current.startX;
-                carouselRef.current.scrollLeft = dragState.current.scrollLeft - dx;
+                if (e.pointerType !== "mouse") return;
+                moveSwipe(e.clientX, e.clientY);
               }}
-              onPointerUp={() => {
-                dragState.current.active = false;
+              onPointerUp={(e) => {
+                if (e.pointerType !== "mouse") return;
+                try {
+                  if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                    e.currentTarget.releasePointerCapture(e.pointerId);
+                  }
+                } catch {
+                  // Ignore
+                }
+                endSwipe();
               }}
-              onPointerLeave={() => {
-                dragState.current.active = false;
+              onPointerCancel={(e) => {
+                if (e.pointerType !== "mouse") return;
+                endSwipe();
               }}
-              className="flex h-full w-full overflow-x-auto snap-x snap-mandatory scroll-smooth no-scrollbar cursor-grab active:cursor-grabbing"
             >
-              {allPhotos.map((url, idx) => (
-                <div
-                  key={`${url}-${idx}`}
-                  className="h-full w-full shrink-0 snap-center"
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    ref={(el) => {
-                      imgRefs.current[idx] = el;
-                    }}
-                    src={url}
-                    alt={`${property.title} - Foto ${idx + 1}`}
-                    draggable={false}
-                    onLoad={() => {
-                      if (idx === activePhotoIndex) syncFrameToIndex(idx);
-                    }}
-                    className="block h-full w-full object-cover select-none"
-                  />
-                </div>
-              ))}
+              <div
+                ref={trackRef}
+                className="flex h-full w-full will-change-transform"
+                style={{ transform: `translate3d(${-activePhotoIndex * 100}%, 0, 0)` }}
+              >
+                {allPhotos.map((url, idx) => (
+                  <div
+                    key={`${url}-${idx}`}
+                    className="h-full w-full shrink-0"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={url}
+                      alt={`${property.title} - Foto ${idx + 1}`}
+                      draggable={false}
+                      className="block h-full w-full object-cover select-none"
+                    />
+                  </div>
+                ))}
+              </div>
             </div>
           ) : (
             <div className="flex aspect-[16/10] w-full items-center justify-center text-sm text-zinc-500">
@@ -549,7 +634,11 @@ export function PropertyDetailClient({
             <button
               type="button"
               onClick={() => {
-                if (typeof window !== "undefined" && window.history.length > 1) {
+                const hasInternalHistory =
+                  typeof window !== "undefined" &&
+                  window.history.length > 1 &&
+                  document.referrer.startsWith(window.location.origin);
+                if (hasInternalHistory) {
                   router.back();
                 } else {
                   router.push("/");
@@ -645,16 +734,19 @@ export function PropertyDetailClient({
 
           {/* Horizontal Thumbnail Strip */}
           {allPhotos.length > 1 && (
-            <div className="mt-5 flex items-center gap-2.5 overflow-x-auto no-scrollbar pb-1">
+            <div className="mt-3.5 flex items-center gap-2.5 overflow-x-auto no-scrollbar py-2 px-1.5">
               {allPhotos.map((url, idx) => (
                 <button
-                  key={url}
+                  key={`${url}-thumb-${idx}`}
+                  ref={(el) => {
+                    thumbRefs.current[idx] = el;
+                  }}
                   type="button"
                   onClick={() => scrollToPhoto(idx)}
                   className={cn(
-                    "relative h-16 w-20 shrink-0 overflow-hidden rounded-2xl border-2 transition-all cursor-pointer",
+                    "relative h-16 w-20 shrink-0 overflow-hidden rounded-2xl border-2 transition-transform duration-100 cursor-pointer",
                     activePhotoIndex === idx
-                      ? "border-[#0F5BFF] scale-105"
+                      ? "border-[#0F5BFF] scale-105 shadow-sm"
                       : "border-transparent opacity-75 hover:opacity-100"
                   )}
                 >
@@ -1371,6 +1463,56 @@ export function PropertyDetailClient({
             Kirim Ulasan
           </Button>
         </form>
+      </Modal>
+
+      {/* Share Modal */}
+      <Modal
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        title="Bagikan Info Kos"
+        description={property.title}
+      >
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-2.5">
+            <a
+              href={`https://wa.me/?text=${encodeURIComponent(
+                `Cek ${property.title} (${property.city}) di KostKita: ${
+                  typeof window !== "undefined" ? window.location.href : ""
+                }`
+              )}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-emerald-700"
+            >
+              <MessageCircle className="h-4 w-4" />
+              WhatsApp
+            </a>
+            <a
+              href={`https://t.me/share/url?url=${encodeURIComponent(
+                typeof window !== "undefined" ? window.location.href : ""
+              )}&text=${encodeURIComponent(`Cek ${property.title} di KostKita`)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center justify-center gap-2 rounded-2xl bg-sky-500 px-4 py-2.5 text-xs font-semibold text-white hover:bg-sky-600"
+            >
+              <Share2 className="h-4 w-4" />
+              Telegram
+            </a>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <input
+              type="text"
+              readOnly
+              value={typeof window !== "undefined" ? window.location.href : ""}
+              onFocus={(e) => e.currentTarget.select()}
+              className="h-10 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs text-slate-700"
+            />
+            <Button type="button" size="sm" onClick={() => void handleCopyShareLink()}>
+              Salin Link
+            </Button>
+          </div>
+        </div>
       </Modal>
     </div>
   );

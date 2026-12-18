@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { mkdir, writeFile } from "fs/promises";
-import path from "path";
+import crypto from "crypto";
 import { execute, query, queryOne } from "@/lib/db/mysql";
 import type { RoomBill } from "@/types/database";
 
@@ -60,8 +59,8 @@ export async function POST(
 ) {
   try {
     const { token } = await context.params;
-    const room = await queryOne<{ id: string }>(
-      "SELECT id FROM rooms WHERE qr_token = ? AND deleted_at IS NULL LIMIT 1",
+    const room = await queryOne<{ id: string; owner_id: string; name: string }>(
+      "SELECT id, owner_id, name FROM rooms WHERE qr_token = ? AND deleted_at IS NULL LIMIT 1",
       [token]
     );
     if (!room) {
@@ -96,13 +95,8 @@ export async function POST(
       if (file.size > MAX_SIZE_BYTES) {
         return NextResponse.json({ error: "Ukuran file maksimal 5MB" }, { status: 400 });
       }
-      const ext = file.type === "image/webp" ? "webp" : file.type === "image/png" ? "png" : "jpg";
-      const fileName = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-      const uploadDir = path.join(process.cwd(), "public", "uploads", "room-bill-proofs", room.id);
-      await mkdir(uploadDir, { recursive: true });
       const buffer = Buffer.from(await file.arrayBuffer());
-      await writeFile(path.join(uploadDir, fileName), buffer);
-      proofUrl = `/uploads/room-bill-proofs/${room.id}/${fileName}`;
+      proofUrl = `data:${file.type};base64,${buffer.toString("base64")}`;
     }
 
     await execute(
@@ -113,6 +107,21 @@ export async function POST(
        WHERE id = ? AND room_id = ?`,
       [paymentNotes, proofUrl, billId, room.id]
     );
+
+    try {
+      await execute(
+        `INSERT INTO notifications (id, owner_id, title, body, is_read)
+         VALUES (?, ?, ?, ?, 0)`,
+        [
+          crypto.randomUUID(),
+          room.owner_id,
+          `Konfirmasi Transfer - ${room.name}`,
+          `Penghuni mengunggah bukti transfer${paymentNotes ? `: ${paymentNotes}` : "."}`,
+        ]
+      );
+    } catch {
+      // ignore if notifications schema differs
+    }
 
     return NextResponse.json({ ok: true, proof_url: proofUrl });
   } catch (err) {

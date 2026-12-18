@@ -1,3 +1,4 @@
+import { unstable_cache } from "next/cache";
 import { query, queryOne } from "./mysql";
 import type {
   Facility,
@@ -8,7 +9,7 @@ import type {
   RoomImage,
 } from "@/types/database";
 
-export async function getPublishedMarketplaceProperties(): Promise<Property[]> {
+async function fetchPublishedMarketplacePropertiesRaw(): Promise<Property[]> {
   try {
     const props = await query<Property>(
       `SELECT p.*
@@ -67,20 +68,30 @@ export async function getPublishedMarketplaceProperties(): Promise<Property[]> {
   }
 }
 
-export async function getAllFacilities(): Promise<Facility[]> {
-  try {
-    return await query<Facility>("SELECT * FROM facilities ORDER BY name ASC");
-  } catch (err) {
-    console.error("[db] getPublishedMarketplaceProperties error:", err);
-    return [];
-  }
-}
+export const getPublishedMarketplaceProperties = unstable_cache(
+  fetchPublishedMarketplacePropertiesRaw,
+  ["published-marketplace-properties"],
+  { revalidate: 15 }
+);
 
-export async function getPropertyDetailBySlug(slug: string): Promise<{
+export const getAllFacilities = unstable_cache(
+  async (): Promise<Facility[]> => {
+    try {
+      return await query<Facility>("SELECT * FROM facilities ORDER BY name ASC");
+    } catch (err) {
+      console.error("[db] getAllFacilities error:", err);
+      return [];
+    }
+  },
+  ["all-facilities"],
+  { revalidate: 60 }
+);
+
+const fetchPropertyDetailBySlugRaw = async (slug: string): Promise<{
   property: Property | null;
   brand: PropertyBrand | null;
   rooms: Room[];
-}> {
+}> => {
   const prop = await queryOne<Property>(
     "SELECT * FROM properties WHERE slug = ? AND deleted_at IS NULL LIMIT 1",
     [slug]
@@ -134,4 +145,10 @@ export async function getPropertyDetailBySlug(slug: string): Promise<{
       room_images: roomImages.filter((ri) => ri.room_id === r.id),
     })),
   };
-}
+};
+
+export const getPropertyDetailBySlug = unstable_cache(
+  fetchPropertyDetailBySlugRaw,
+  ["property-detail-by-slug"],
+  { revalidate: 10 }
+);

@@ -47,6 +47,7 @@ export default function MitraTagihanPage() {
   const [loading, setLoading] = React.useState(true);
 
   const [modalOpen, setModalOpen] = React.useState(false);
+  const [previewProofUrl, setPreviewProofUrl] = React.useState<string | null>(null);
   const [generating, setGenerating] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
   const [roomId, setRoomId] = React.useState("");
@@ -359,14 +360,13 @@ export default function MitraTagihanPage() {
                     <p className="text-xs text-zinc-600">Catatan penghuni: {bill.payment_notes}</p>
                   )}
                   {bill.proof_url && (
-                    <a
-                      href={bill.proof_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-block text-xs font-semibold text-blue-600 hover:underline"
+                    <button
+                      type="button"
+                      onClick={() => setPreviewProofUrl(bill.proof_url ?? null)}
+                      className="inline-block text-xs font-semibold text-blue-600 hover:underline cursor-pointer"
                     >
                       Lihat Bukti Transfer →
-                    </a>
+                    </button>
                   )}
                 </div>
 
@@ -377,7 +377,7 @@ export default function MitraTagihanPage() {
                       onClick={() => void handleUpdateStatus(bill.id, "paid")}
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" />
-                      Tandai Lunas
+                      {bill.status === "waiting_confirmation" ? "Verifikasi Lunas" : "Tandai Lunas"}
                     </Button>
                   )}
                   <Button
@@ -478,6 +478,24 @@ export default function MitraTagihanPage() {
             Simpan Tagihan
           </Button>
         </form>
+      </Modal>
+
+      {/* Preview Bukti Transfer Modal */}
+      <Modal
+        open={Boolean(previewProofUrl)}
+        onClose={() => setPreviewProofUrl(null)}
+        title="Bukti Transfer Penghuni"
+      >
+        {previewProofUrl && (
+          <div className="space-y-4">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={previewProofUrl}
+              alt="Bukti Transfer"
+              className="w-full max-h-[70vh] object-contain rounded-2xl border border-zinc-200 bg-zinc-50"
+            />
+          </div>
+        )}
       </Modal>
     </div>
   );
