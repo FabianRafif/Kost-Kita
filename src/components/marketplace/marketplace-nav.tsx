@@ -137,6 +137,7 @@ export function MarketplaceNav({
             </Link>
             <Link
               href="/favorit"
+              prefetch={false}
               className={cn(
                 "hover:text-[#0F5BFF] transition-colors",
                 pathname === "/favorit" && "text-[#0F5BFF] font-semibold"

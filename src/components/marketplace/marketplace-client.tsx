@@ -22,6 +22,7 @@ import {
   Tag,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { clearOptimisticFavorite, recordOptimisticFavorite } from "@/lib/favorites-sync";
 import type { Facility, Property } from "@/types/database";
 import type { AdBannerItem, PromoConfig, RunningTextConfig } from "@/app/api/marketplace/promo/route";
 import { KostCard } from "./kost-card";
@@ -179,23 +180,31 @@ export function MarketplaceClient({
     }
 
     const exists = favoriteIds.includes(propertyId);
+    const targetProperty = initialProperties.find((p) => p.id === propertyId);
     setFavoriteIds((prev) =>
       exists ? prev.filter((id) => id !== propertyId) : [...prev, propertyId]
     );
+    if (targetProperty) {
+      recordOptimisticFavorite(targetProperty, !exists);
+    }
     try {
       const res = await fetch("/api/marketplace/favorites", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ property_id: propertyId }),
+        keepalive: true,
       });
       if (!res.ok) {
+        if (targetProperty) recordOptimisticFavorite(targetProperty, exists);
         setFavoriteIds((prev) =>
           exists ? [...prev, propertyId] : prev.filter((id) => id !== propertyId)
         );
         return;
       }
+      clearOptimisticFavorite(propertyId);
       router.refresh();
     } catch {
+      if (targetProperty) recordOptimisticFavorite(targetProperty, exists);
       setFavoriteIds((prev) =>
         exists ? [...prev, propertyId] : prev.filter((id) => id !== propertyId)
       );
@@ -384,6 +393,7 @@ export function MarketplaceClient({
                   </a>
                   <Link
                     href="/favorit"
+                    prefetch={false}
                     className="text-sm font-medium text-white drop-shadow-sm hover:text-blue-100 transition-colors"
                   >
                     Favorit
@@ -916,7 +926,7 @@ export function MarketplaceClient({
             </p>
             <div className="flex flex-wrap md:flex-col gap-x-5 gap-y-2 text-xs font-medium text-slate-600">
               <a href="#daftar-kos" className="hover:text-[#0F5BFF]">Cari Kos</a>
-              <Link href="/favorit" className="hover:text-[#0F5BFF]">Favorit</Link>
+              <Link href="/favorit" prefetch={false} className="hover:text-[#0F5BFF]">Favorit</Link>
               <Link href="/bandingkan" className="hover:text-[#0F5BFF]">Bandingkan</Link>
               <Link href="/login" className="hover:text-[#0F5BFF]">Masuk</Link>
               <Link href="/register" className="text-[#E85D24] hover:underline font-semibold">Daftar Mitra</Link>

@@ -24,6 +24,7 @@ import {
   MessageSquareWarning,
 } from "lucide-react";
 import { buildWhatsAppUrl, cn, formatDateID, formatRupiah } from "@/lib/utils";
+import { clearOptimisticFavorite, recordOptimisticFavorite } from "@/lib/favorites-sync";
 import type { Property, PropertyBrand, Room } from "@/types/database";
 import type { PropertyReviewRow } from "@/app/api/reviews/route";
 import { Button } from "@/components/ui/button";
@@ -409,18 +410,23 @@ export function PropertyDetailClient({
     }
     const nextState = !isFavorited;
     setIsFavorited(nextState);
+    recordOptimisticFavorite(property, nextState);
     try {
       const res = await fetch("/api/marketplace/favorites", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ property_id: property.id }),
+        keepalive: true,
       });
       if (!res.ok) {
+        recordOptimisticFavorite(property, !nextState);
         setIsFavorited(!nextState);
         return;
       }
+      clearOptimisticFavorite(property.id);
       router.refresh();
     } catch {
+      recordOptimisticFavorite(property, !nextState);
       setIsFavorited(!nextState);
     }
   };

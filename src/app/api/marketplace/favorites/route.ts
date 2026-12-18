@@ -2,7 +2,40 @@ import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import crypto from "crypto";
 import { getCurrentUserContext } from "@/lib/auth/session";
-import { execute, queryOne } from "@/lib/db/mysql";
+import { execute, query, queryOne } from "@/lib/db/mysql";
+import type { Property, PropertyImage } from "@/types/database";
+
+export async function GET() {
+  const ctx = await getCurrentUserContext();
+  if (!ctx) return NextResponse.json({ properties: [] }, { status: 401 });
+
+  const rows = await query<Property>(
+    `SELECT p.*
+     FROM favorites f
+     JOIN properties p ON p.id = f.property_id
+     WHERE f.user_id = ? AND p.deleted_at IS NULL AND p.is_published = 1
+     ORDER BY f.created_at DESC`,
+    [ctx.userId]
+  );
+
+  let properties: Property[] = [];
+  if (rows.length > 0) {
+    const ids = rows.map((r) => r.id);
+    const imgs = await query<PropertyImage>(
+      `SELECT * FROM property_images WHERE property_id IN (${ids.map(() => "?").join(",")}) ORDER BY sort_order ASC`,
+      ids
+    );
+    properties = rows.map((p) => ({
+      ...p,
+      property_images: imgs.filter((i) => i.property_id === p.id),
+    }));
+  }
+
+  return NextResponse.json(
+    { properties },
+    { headers: { "Cache-Control": "no-store" } }
+  );
+}
 
 export async function POST(req: Request) {
   const ctx = await getCurrentUserContext();
