@@ -33,9 +33,30 @@ export async function GET(req: Request) {
 
     const defaultDest =
       role === "super_admin" ? "/admin" : role === "mitra" ? "/mitra" : "/";
-    const finalDest = nextPath !== "/" ? nextPath : defaultDest;
+    const finalDest =
+      role === "super_admin" && nextPath.startsWith("/mitra")
+        ? "/admin"
+        : nextPath !== "/"
+          ? nextPath
+          : defaultDest;
 
-    const res = NextResponse.redirect(new URL(finalDest, origin));
+    const html = `<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Masuk ke KostKita</title>
+</head>
+<body style="font-family:system-ui,sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center;background:#fff;margin:0;color:#64748b;font-size:13px">
+  Memuat dashboard...
+  <script>window.location.replace(${JSON.stringify(finalDest)});</script>
+</body>
+</html>`;
+
+    const res = new NextResponse(html, {
+      status: 200,
+      headers: { "Content-Type": "text/html; charset=utf-8" },
+    });
     res.cookies.set(SESSION_COOKIE_NAME, sessionToken, {
       httpOnly: true,
       sameSite: "lax",

@@ -175,7 +175,10 @@ export default function RegisterPage() {
             <div className="h-px flex-1 bg-zinc-200" />
           </div>
 
-          <GoogleLoginButton label="Daftar dengan Google" />
+          <GoogleLoginButton
+            role={role}
+            label={role === "mitra" ? "Daftar Mitra dengan Google" : "Daftar dengan Google"}
+          />
 
           <p className="mt-6 text-center text-sm text-zinc-600">
             Sudah punya akun?{" "}

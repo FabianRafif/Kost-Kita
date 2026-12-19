@@ -136,7 +136,10 @@ export async function requireRole(allowed: AppRole[]): Promise<UserContext> {
 export async function requireMitraOwner(): Promise<UserContext & { owner: Owner }> {
   const ctx = await requireRole(["mitra", "super_admin"]);
   if (!ctx.owner) {
-    redirect("/mitra/pengaturan");
+    if (ctx.role === "super_admin") {
+      redirect("/admin");
+    }
+    redirect("/");
   }
   return ctx as UserContext & { owner: Owner };
 }

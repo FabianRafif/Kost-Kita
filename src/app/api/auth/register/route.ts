@@ -4,11 +4,20 @@ import crypto from "crypto";
 import { withTransaction } from "@/lib/db/mysql";
 import { SESSION_COOKIE_NAME, signSessionToken } from "@/lib/auth/jwt";
 import { registerSchema } from "@/lib/validation/schemas";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { slugify } from "@/lib/utils";
 import type { RowDataPacket } from "mysql2/promise";
 
 export async function POST(req: Request) {
   try {
+    const ip = getClientIp(req);
+    const rl = checkRateLimit(`register:${ip}`, 5, 60_000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: `Terlalu banyak percobaan pendaftaran. Coba lagi dalam ${rl.retryAfterSec} detik.` },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } }
+      );
+    }
     const body = await req.json();
     const parsed = registerSchema.safeParse(body);
     if (!parsed.success) {

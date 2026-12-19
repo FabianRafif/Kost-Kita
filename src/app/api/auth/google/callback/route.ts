@@ -4,7 +4,9 @@ import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import { queryOne, withTransaction } from "@/lib/db/mysql";
 import { SESSION_COOKIE_NAME, signSessionToken } from "@/lib/auth/jwt";
+import { slugify } from "@/lib/utils";
 import type { AppRole } from "@/types/database";
+import type { RowDataPacket } from "mysql2/promise";
 
 function getJwtSecret(): Uint8Array {
   const secret =
@@ -28,10 +30,12 @@ export async function GET(req: Request) {
 
   let nextPath = "/";
   let fromApp = false;
+  let signupRole: "public" | "mitra" = "public";
   try {
     const { payload } = await jwtVerify(stateParam, getJwtSecret());
     nextPath = sanitizeNext(payload.next);
     fromApp = Boolean(payload.app);
+    signupRole = payload.signupRole === "mitra" ? "mitra" : "public";
   } catch {
     return NextResponse.redirect(new URL("/login?error=google_state_invalid", origin));
   }
@@ -121,6 +125,59 @@ export async function GET(req: Request) {
           );
         }
       });
+    } else if (signupRole === "mitra" && role === "public") {
+      role = "mitra";
+      await withTransaction(async (conn) => {
+        if (roleRow) {
+          await conn.execute("UPDATE user_roles SET role = 'mitra' WHERE user_id = ?", [
+            user!.id,
+          ]);
+        } else {
+          await conn.execute(
+            "INSERT INTO user_roles (id, user_id, role) VALUES (?, ?, 'mitra')",
+            [crypto.randomUUID(), user!.id]
+          );
+        }
+
+        const [existingOwners] = await conn.query<RowDataPacket[]>(
+          "SELECT id FROM owners WHERE user_id = ? LIMIT 1",
+          [user!.id]
+        );
+        if (existingOwners.length === 0) {
+          const ownerId = crypto.randomUUID();
+          const bizName = `Kos ${fullName}`;
+          await conn.execute(
+            "INSERT INTO owners (id, user_id, business_name, whatsapp_number, city, status) VALUES (?, ?, ?, '', '', 'active')",
+            [ownerId, user!.id, bizName]
+          );
+          const baseSlug = slugify(bizName) || `mitra-${user!.id.slice(0, 6)}`;
+          const uniqueSlug = `${baseSlug}-${Math.random().toString(36).slice(2, 6)}`;
+          await conn.execute(
+            "INSERT INTO property_brands (id, owner_id, slug, brand_name, whatsapp_number, city, primary_color, is_published) VALUES (?, ?, ?, ?, '', '', '#18181B', 1)",
+            [crypto.randomUUID(), ownerId, uniqueSlug, bizName]
+          );
+
+          const [pkgRows] = await conn.query<RowDataPacket[]>(
+            "SELECT id FROM packages WHERE is_active = 1 ORDER BY max_rooms DESC, monthly_price DESC LIMIT 1"
+          );
+          const trialPkgId = pkgRows[0]?.id as string | undefined;
+          if (trialPkgId) {
+            const subId = crypto.randomUUID();
+            const startDate = new Date();
+            const endDate = new Date(startDate.getTime() + 30 * 24 * 60 * 60 * 1000);
+            await conn.execute(
+              `INSERT INTO subscriptions (id, owner_id, package_id, billing_cycle, start_date, end_date, subscription_status, payment_status)
+               VALUES (?, ?, ?, 'monthly', ?, ?, 'active', 'trial')`,
+              [subId, ownerId, trialPkgId, startDate, endDate]
+            );
+            await conn.execute(
+              `INSERT INTO subscription_history (id, subscription_id, owner_id, previous_package_id, new_package_id, action, notes)
+               VALUES (?, ?, ?, NULL, ?, 'trial_activated', 'Gratis 1 bulan uji coba semua fitur')`,
+              [crypto.randomUUID(), subId, ownerId, trialPkgId]
+            );
+          }
+        }
+      });
     }
 
     const sessionToken = await signSessionToken({
@@ -141,6 +198,7 @@ export async function GET(req: Request) {
         .sign(getJwtSecret());
 
       const deepLink = `kostkita://auth?token=${encodeURIComponent(handoffToken)}&next=${encodeURIComponent(nextPath)}`;
+      const intentLink = `intent://auth?token=${encodeURIComponent(handoffToken)}&next=${encodeURIComponent(nextPath)}#Intent;scheme=kostkita;package=id.kostkita.app;end`;
       const html = `<!doctype html>
 <html lang="id">
 <head>
@@ -157,9 +215,14 @@ export async function GET(req: Request) {
   <div class="card">
     <h2 style="margin:0 0 8px;font-size:18px;color:#0f172a">Login Google Berhasil</h2>
     <p style="margin:0;font-size:13px;color:#64748b">Mengalihkan kembali ke aplikasi KostKita...</p>
-    <a href="${deepLink}">Buka Aplikasi KostKita</a>
+    <a href="${intentLink}">Buka Aplikasi KostKita</a>
   </div>
-  <script>window.location.replace(${JSON.stringify(deepLink)});</script>
+  <script>
+    window.location.href = ${JSON.stringify(deepLink)};
+    setTimeout(function() {
+      window.location.replace(${JSON.stringify(intentLink)});
+    }, 350);
+  </script>
 </body>
 </html>`;
       return new NextResponse(html, {
@@ -170,7 +233,12 @@ export async function GET(req: Request) {
 
     const defaultDest =
       role === "super_admin" ? "/admin" : role === "mitra" ? "/mitra" : "/";
-    const finalDest = nextPath !== "/" ? nextPath : defaultDest;
+    const finalDest =
+      role === "super_admin" && nextPath.startsWith("/mitra")
+        ? "/admin"
+        : nextPath !== "/"
+          ? nextPath
+          : defaultDest;
 
     const res = NextResponse.redirect(new URL(finalDest, origin));
     res.cookies.set(SESSION_COOKIE_NAME, sessionToken, {

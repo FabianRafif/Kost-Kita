@@ -17,11 +17,25 @@ export default function ForgotPasswordPage() {
     e.preventDefault();
     setLoading(true);
     try {
+      const res = await fetch("/api/auth/forgot-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast({
+          title: "Gagal mengirim email reset",
+          description: data.error ?? "Terjadi kesalahan saat mengirim email.",
+          type: "error",
+        });
+        return;
+      }
       setSent(true);
       toast({
-        title: "Permintaan reset dicatat",
-        description: "Silakan hubungi Super Admin jika membutuhkan reset password akun lokal.",
-        type: "info",
+        title: "Tautan reset terkirim",
+        description: "Silakan periksa kotak masuk atau folder Spam email kamu.",
+        type: "success",
       });
     } finally {
       setLoading(false);

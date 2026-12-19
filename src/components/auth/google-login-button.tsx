@@ -5,14 +5,17 @@ import * as React from "react";
 interface GoogleLoginButtonProps {
   nextUrl?: string | null;
   label?: string;
+  role?: "public" | "mitra";
 }
 
 export function GoogleLoginButton({
   nextUrl,
   label = "Masuk dengan Google",
+  role = "public",
 }: GoogleLoginButtonProps) {
   const handleGoogleLogin = () => {
-    const targetNext = nextUrl && nextUrl.startsWith("/") ? nextUrl : "/";
+    const defaultNext = role === "mitra" ? "/mitra" : "/";
+    const targetNext = nextUrl && nextUrl.startsWith("/") ? nextUrl : defaultNext;
     const androidAuth = (
       window as unknown as {
         AndroidAuth?: { openGoogleLogin: (next: string) => void };
@@ -24,7 +27,8 @@ export function GoogleLoginButton({
       return;
     }
 
-    window.location.href = `/api/auth/google?next=${encodeURIComponent(targetNext)}`;
+    const roleQuery = role === "mitra" ? "&role=mitra" : "";
+    window.location.href = `/api/auth/google?next=${encodeURIComponent(targetNext)}${roleQuery}`;
   };
 
   return (

@@ -70,30 +70,19 @@ export async function POST(req: Request) {
     const bytes = await file.arrayBuffer();
     const buffer = Buffer.from(bytes);
 
-    if (bucket === "payment-proofs") {
-      // Store payment proofs in private storage folder (served only via auth-checked route)
-      const targetDir = path.join(process.cwd(), "storage", "payment-proofs", folderPrefix);
-      await mkdir(targetDir, { recursive: true });
-      await writeFile(path.join(targetDir, fileName), buffer);
-
-      const proofStoragePath = path.posix.join(folderPrefix, fileName);
-      return NextResponse.json({
-        storage_path: proofStoragePath,
-        image_url: `/api/files/payment-proof?path=${encodeURIComponent(proofStoragePath)}`,
-        file_size_bytes: file.size,
-      });
-    }
-
     const cloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim();
     const apiKey = process.env.CLOUDINARY_API_KEY?.trim();
     const apiSecret = process.env.CLOUDINARY_API_SECRET?.trim();
 
     if (cloudName && apiKey && apiSecret) {
+      const isPrivateProof = bucket === "payment-proofs";
       const folder = folderPrefix
         ? `kostkita/${bucket}/${folderPrefix}`
         : `kostkita/${bucket}`;
       const timestamp = Math.floor(Date.now() / 1000);
-      const signaturePayload = `folder=${folder}&timestamp=${timestamp}${apiSecret}`;
+      const signaturePayload = isPrivateProof
+        ? `folder=${folder}&timestamp=${timestamp}&type=authenticated${apiSecret}`
+        : `folder=${folder}&timestamp=${timestamp}${apiSecret}`;
       const signature = crypto
         .createHash("sha1")
         .update(signaturePayload)
@@ -104,6 +93,9 @@ export async function POST(req: Request) {
       cloudForm.append("api_key", apiKey);
       cloudForm.append("timestamp", String(timestamp));
       cloudForm.append("folder", folder);
+      if (isPrivateProof) {
+        cloudForm.append("type", "authenticated");
+      }
       cloudForm.append("signature", signature);
 
       const resourceType = isVideo ? "video" : "image";
@@ -117,21 +109,46 @@ export async function POST(req: Request) {
       const cloudJson = (await cloudRes.json()) as {
         secure_url?: string;
         public_id?: string;
+        format?: string;
         bytes?: number;
         error?: { message?: string };
       };
 
-      if (!cloudRes.ok || !cloudJson.secure_url) {
+      if (!cloudRes.ok || !cloudJson.secure_url || !cloudJson.public_id) {
         return NextResponse.json(
           { error: cloudJson.error?.message ?? "Gagal mengunggah ke Cloudinary" },
           { status: 502 }
         );
       }
 
+      if (isPrivateProof) {
+        const proofFormat = cloudJson.format || ext;
+        const proofStoragePath = `cld:${cloudJson.public_id}.${proofFormat}`;
+        return NextResponse.json({
+          storage_path: proofStoragePath,
+          image_url: `/api/files/payment-proof?path=${encodeURIComponent(proofStoragePath)}`,
+          file_size_bytes: cloudJson.bytes ?? file.size,
+        });
+      }
+
       return NextResponse.json({
         storage_path: cloudJson.public_id ?? relativePath,
         image_url: cloudJson.secure_url,
         file_size_bytes: cloudJson.bytes ?? file.size,
+      });
+    }
+
+    if (bucket === "payment-proofs") {
+      // Fallback: local private storage when Cloudinary is not configured
+      const targetDir = path.join(process.cwd(), "storage", "payment-proofs", folderPrefix);
+      await mkdir(targetDir, { recursive: true });
+      await writeFile(path.join(targetDir, fileName), buffer);
+
+      const proofStoragePath = path.posix.join(folderPrefix, fileName);
+      return NextResponse.json({
+        storage_path: proofStoragePath,
+        image_url: `/api/files/payment-proof?path=${encodeURIComponent(proofStoragePath)}`,
+        file_size_bytes: file.size,
       });
     }
 
