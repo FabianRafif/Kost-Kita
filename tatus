@@ -1,0 +1,17 @@
+[33mcommit 5b554bf8db34977822cde4b498bc6594345d1d95[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;31morigin/main[m[33m)[m
+Author: Fabian Rafif <rafifazmi466@gmail.com>
+Date:   Sat Dec 19 13:22:40 2026 +0700
+
+    fix: use overflow-x clip on body so vertical page scroll works properly
+
+[33mcommit 546bc648b55751020989c4e9b5b3fd719403e26f[m
+Author: Fabian Rafif <rafifazmi466@gmail.com>
+Date:   Sat Dec 19 13:17:16 2026 +0700
+
+    ui: move demo image label banner to top of kost card image
+
+[33mcommit 30c271c6922b7bb745dea6dc6a36b1c2c2239ac6[m
+Author: Fabian Rafif <rafifazmi466@gmail.com>
+Date:   Sat Dec 19 13:00:00 2026 +0700
+
+    feat: add mitra_admin role, enforce registered-only login, label demo properties, and polish web/app UI
