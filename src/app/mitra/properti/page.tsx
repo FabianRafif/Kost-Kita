@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Plus, Building2, Trash2, MapPin, Eye, EyeOff } from "lucide-react";
+import { Plus, Building2, Trash2, MapPin, Eye, EyeOff, Video, LocateFixed, BadgeCheck } from "lucide-react";
 import { formatRupiah } from "@/lib/utils";
 import type { Facility, Property } from "@/types/database";
 import { Button } from "@/components/ui/button";
@@ -35,6 +35,17 @@ export default function MitraPropertiPage() {
   const [rules, setRules] = React.useState("");
   const [selectedFacilities, setSelectedFacilities] = React.useState<string[]>([]);
   const [images, setImages] = React.useState<UploadedImageItem[]>([]);
+  const [videoUrl, setVideoUrl] = React.useState("");
+  const [latitude, setLatitude] = React.useState<string>("");
+  const [longitude, setLongitude] = React.useState<string>("");
+  const [uploadingVideo, setUploadingVideo] = React.useState(false);
+
+  // Quick-edit Video & GPS modal for existing properties
+  const [mediaModalProp, setMediaModalProp] = React.useState<Property | null>(null);
+  const [editVideoUrl, setEditVideoUrl] = React.useState("");
+  const [editLat, setEditLat] = React.useState("");
+  const [editLng, setEditLng] = React.useState("");
+  const [savingMedia, setSavingMedia] = React.useState(false);
 
   const loadData = React.useCallback(async () => {
     const res = await fetch("/api/mitra/properties");
@@ -72,6 +83,9 @@ export default function MitraPropertiPage() {
           rules,
           facility_ids: selectedFacilities,
           images,
+          video_url: videoUrl.trim() || null,
+          latitude: latitude.trim() ? Number(latitude) : null,
+          longitude: longitude.trim() ? Number(longitude) : null,
           is_published: true,
         }),
       });
@@ -90,6 +104,9 @@ export default function MitraPropertiPage() {
       setRules("");
       setSelectedFacilities([]);
       setImages([]);
+      setVideoUrl("");
+      setLatitude("");
+      setLongitude("");
       loadData();
     } finally {
       setSaving(false);
@@ -114,6 +131,82 @@ export default function MitraPropertiPage() {
     await fetch(`/api/mitra/properties?id=${encodeURIComponent(id)}`, { method: "DELETE" });
     toast({ title: "Properti dihapus", type: "info" });
     void loadData();
+  };
+
+  const handleUploadVideoFile = async (
+    file: File | undefined,
+    onDone: (url: string) => void
+  ) => {
+    if (!file) return;
+    setUploadingVideo(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("bucket", "kost-media");
+      formData.append("folderPrefix", `${ownerId || "mitra"}/videos`);
+      const res = await fetch("/api/upload", { method: "POST", body: formData });
+      const data = await res.json();
+      if (!res.ok) {
+        toast({ title: "Gagal mengunggah video", description: data.error, type: "error" });
+        return;
+      }
+      onDone(data.image_url);
+      toast({ title: "Video berhasil diunggah", type: "success" });
+    } finally {
+      setUploadingVideo(false);
+    }
+  };
+
+  const fillCurrentGps = (setLatFn: (v: string) => void, setLngFn: (v: string) => void) => {
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      toast({ title: "GPS tidak tersedia di perangkat ini", type: "error" });
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLatFn(pos.coords.latitude.toFixed(6));
+        setLngFn(pos.coords.longitude.toFixed(6));
+        toast({ title: "Koordinat GPS berhasil diambil", type: "success" });
+      },
+      () => {
+        toast({ title: "Izin lokasi ditolak atau GPS tidak aktif", type: "error" });
+      },
+      { enableHighAccuracy: true, timeout: 8000 }
+    );
+  };
+
+  const openMediaModal = (prop: Property) => {
+    setMediaModalProp(prop);
+    setEditVideoUrl(prop.video_url ?? "");
+    setEditLat(prop.latitude != null ? String(prop.latitude) : "");
+    setEditLng(prop.longitude != null ? String(prop.longitude) : "");
+  };
+
+  const handleSaveMedia = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!mediaModalProp) return;
+    setSavingMedia(true);
+    try {
+      const res = await fetch("/api/mitra/properties", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: mediaModalProp.id,
+          video_url: editVideoUrl.trim() || null,
+          latitude: editLat.trim() ? Number(editLat) : null,
+          longitude: editLng.trim() ? Number(editLng) : null,
+        }),
+      });
+      if (!res.ok) {
+        toast({ title: "Gagal menyimpan Video & GPS", type: "error" });
+        return;
+      }
+      toast({ title: "Video Tour & GPS diperbarui", type: "success" });
+      setMediaModalProp(null);
+      void loadData();
+    } finally {
+      setSavingMedia(false);
+    }
   };
 
   return (
@@ -170,7 +263,15 @@ export default function MitraPropertiPage() {
                 </div>
                 <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
                   <div>
-                    <h3 className="text-base font-bold text-zinc-900">{prop.title}</h3>
+                    <div className="flex items-center gap-1.5">
+                      <h3 className="text-base font-bold text-zinc-900">{prop.title}</h3>
+                      {prop.is_verified && (
+                        <BadgeCheck
+                          className="h-4 w-4 text-[#0F5BFF] shrink-0"
+                          aria-label="Mitra Terverifikasi"
+                        />
+                      )}
+                    </div>
                     <p className="mt-1 flex items-center gap-1 text-xs text-zinc-500">
                       <MapPin className="h-3.5 w-3.5" />
                       {prop.district}, {prop.city}
@@ -185,11 +286,22 @@ export default function MitraPropertiPage() {
                     </div>
                   </div>
                   <div className="flex items-center justify-between border-t border-zinc-100 pt-3">
-                    <Link href={`/mitra/kamar?property=${prop.id}`}>
-                      <Button size="sm" variant="outline">
-                        Kelola Kamar
+                    <div className="flex items-center gap-1.5">
+                      <Link href={`/mitra/kamar?property=${prop.id}`}>
+                        <Button size="sm" variant="outline">
+                          Kelola Kamar
+                        </Button>
+                      </Link>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => openMediaModal(prop)}
+                        title="Atur Video Tour & Lokasi GPS"
+                      >
+                        <Video className="h-3.5 w-3.5" />
+                        Video & GPS
                       </Button>
-                    </Link>
+                    </div>
                     <div className="flex items-center gap-1.5">
                       <Button
                         size="sm"
@@ -333,8 +445,125 @@ export default function MitraPropertiPage() {
             />
           )}
 
+          <div className="space-y-2 rounded-2xl border border-zinc-200 p-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-sm font-medium text-zinc-800">Video Tour Singkat (15–30 dtk, Opsional)</p>
+              <label className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 cursor-pointer">
+                <Video className="h-3.5 w-3.5" />
+                {uploadingVideo ? "Mengunggah..." : "Upload MP4/WebM"}
+                <input
+                  type="file"
+                  accept="video/mp4,video/webm,video/quicktime"
+                  className="hidden"
+                  disabled={uploadingVideo}
+                  onChange={(e) =>
+                    void handleUploadVideoFile(e.target.files?.[0], (url) => setVideoUrl(url))
+                  }
+                />
+              </label>
+            </div>
+            <Input
+              placeholder="Atau tempel URL video MP4 / link YouTube Shorts"
+              value={videoUrl}
+              onChange={(e) => setVideoUrl(e.target.value)}
+            />
+            <p className="text-[11px] text-zinc-500">
+              Upload langsung maks 4MB (MP4/WebM), atau tempel link video eksternal.
+            </p>
+          </div>
+
+          <div className="space-y-2 rounded-2xl border border-zinc-200 p-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-sm font-medium text-zinc-800">Koordinat GPS (Untuk Filter Kos Terdekat)</p>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => fillCurrentGps(setLatitude, setLongitude)}
+              >
+                <LocateFixed className="h-3.5 w-3.5" />
+                Ambil Lokasi GPS
+              </Button>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <Input
+                placeholder="Latitude (cth: -7.2756)"
+                value={latitude}
+                onChange={(e) => setLatitude(e.target.value)}
+              />
+              <Input
+                placeholder="Longitude (cth: 112.7521)"
+                value={longitude}
+                onChange={(e) => setLongitude(e.target.value)}
+              />
+            </div>
+          </div>
+
           <Button type="submit" className="w-full" isLoading={saving}>
             Simpan Properti
+          </Button>
+        </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(mediaModalProp)}
+        onClose={() => setMediaModalProp(null)}
+        title={`Video Tour & GPS — ${mediaModalProp?.title ?? ""}`}
+      >
+        <form onSubmit={handleSaveMedia} className="space-y-4">
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-sm font-medium text-zinc-800">Video Tour Singkat (15–30 dtk)</p>
+              <label className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 cursor-pointer">
+                <Video className="h-3.5 w-3.5" />
+                {uploadingVideo ? "Mengunggah..." : "Upload MP4/WebM"}
+                <input
+                  type="file"
+                  accept="video/mp4,video/webm,video/quicktime"
+                  className="hidden"
+                  disabled={uploadingVideo}
+                  onChange={(e) =>
+                    void handleUploadVideoFile(e.target.files?.[0], (url) => setEditVideoUrl(url))
+                  }
+                />
+              </label>
+            </div>
+            <Input
+              placeholder="URL video MP4 atau link YouTube Shorts"
+              value={editVideoUrl}
+              onChange={(e) => setEditVideoUrl(e.target.value)}
+            />
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-sm font-medium text-zinc-800">Koordinat GPS</p>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => fillCurrentGps(setEditLat, setEditLng)}
+              >
+                <LocateFixed className="h-3.5 w-3.5" />
+                Ambil Lokasi GPS
+              </Button>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <Input
+                placeholder="Latitude"
+                value={editLat}
+                onChange={(e) => setEditLat(e.target.value)}
+              />
+              <Input
+                placeholder="Longitude"
+                value={editLng}
+                onChange={(e) => setEditLng(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <Button type="submit" className="w-full" isLoading={savingMedia}>
+            Simpan Perubahan
           </Button>
         </form>
       </Modal>

@@ -8,6 +8,7 @@ import { BrandLogo } from "@/components/ui/brand-logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
+import { GoogleLoginButton } from "@/components/auth/google-login-button";
 import { cn } from "@/lib/utils";
 
 export default function RegisterPage() {
@@ -167,6 +168,14 @@ export default function RegisterPage() {
               {role === "mitra" ? "Daftar sebagai Mitra" : "Buat Akun"}
             </Button>
           </form>
+
+          <div className="my-4 flex items-center gap-3">
+            <div className="h-px flex-1 bg-zinc-200" />
+            <span className="text-[11px] font-medium text-zinc-400">atau</span>
+            <div className="h-px flex-1 bg-zinc-200" />
+          </div>
+
+          <GoogleLoginButton label="Daftar dengan Google" />
 
           <p className="mt-6 text-center text-sm text-zinc-600">
             Sudah punya akun?{" "}

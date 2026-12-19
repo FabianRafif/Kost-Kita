@@ -316,7 +316,7 @@ export default function ProfilPage() {
         </div>
 
         {/* Riwayat Komplain ke Pemilik Kos */}
-        <div className="rounded-3xl border border-slate-100 bg-white p-6 shadow-sm space-y-4">
+        <div className="lg:col-span-12 rounded-3xl border border-slate-100 bg-white p-6 shadow-sm space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
               <MessageSquareWarning className="h-4 w-4 text-amber-600" />

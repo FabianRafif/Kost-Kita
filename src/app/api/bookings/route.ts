@@ -93,6 +93,19 @@ export async function POST(req: Request) {
       ]
     );
 
+    if (ctx?.userId && applicantWhatsapp) {
+      const prof = await queryOne<{ phone: string | null }>(
+        "SELECT phone FROM profiles WHERE id = ? LIMIT 1",
+        [ctx.userId]
+      );
+      if (!prof?.phone?.trim()) {
+        await execute("UPDATE profiles SET phone = ? WHERE id = ?", [
+          applicantWhatsapp,
+          ctx.userId,
+        ]);
+      }
+    }
+
     await execute(
       `INSERT INTO notifications (id, user_id, title, body, type, link, is_read)
        VALUES (?, ?, ?, ?, 'booking', '/mitra/penghuni', 0)`,

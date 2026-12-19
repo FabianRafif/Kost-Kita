@@ -49,6 +49,7 @@ export const propertySchema = z.object({
   province: z.string().max(80).optional().default(""),
   latitude: z.number().nullable().optional(),
   longitude: z.number().nullable().optional(),
+  video_url: z.string().max(500).nullable().optional(),
   payment_scheme: z.enum(["bulanan", "tahunan", "keduanya"]).default("bulanan"),
   facility_ids: z.array(z.string().uuid()).default([]),
   is_published: z.boolean().default(true),

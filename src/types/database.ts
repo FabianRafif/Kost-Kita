@@ -183,6 +183,8 @@ export interface Property {
   view_count: number;
   whatsapp_clicks: number;
   is_published: boolean;
+  is_verified?: boolean;
+  video_url?: string | null;
   created_at: string;
   property_images?: PropertyImage[];
   property_facilities?: { facilities: Facility }[];

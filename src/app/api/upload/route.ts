@@ -1,11 +1,14 @@
 import { NextResponse } from "next/server";
 import { mkdir, writeFile } from "fs/promises";
+import crypto from "crypto";
 import path from "path";
 import { getCurrentUserContext } from "@/lib/auth/session";
 
 const ALLOWED_BUCKETS = ["kost-media", "brand-assets", "payment-proofs", "platform-assets"] as const;
-const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
-const MAX_SIZE_BYTES = 5 * 1024 * 1024;
+const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const ALLOWED_VIDEO_TYPES = ["video/mp4", "video/webm", "video/quicktime"];
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 4 * 1024 * 1024;
 
 export async function POST(req: Request) {
   try {
@@ -31,15 +34,36 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Hanya Super Admin yang dapat mengunggah aset platform" }, { status: 403 });
     }
 
-    if (!ALLOWED_TYPES.includes(file.type)) {
-      return NextResponse.json({ error: "Tipe file harus JPG, PNG, atau WebP" }, { status: 400 });
+    const isVideo = ALLOWED_VIDEO_TYPES.includes(file.type);
+    const isImage = ALLOWED_IMAGE_TYPES.includes(file.type);
+
+    if (!isImage && !(isVideo && bucket === "kost-media")) {
+      return NextResponse.json({ error: "Tipe file harus JPG, PNG, WebP, atau Video MP4/WebM" }, { status: 400 });
     }
 
-    if (file.size > MAX_SIZE_BYTES) {
-      return NextResponse.json({ error: "Ukuran file maksimal 5MB" }, { status: 400 });
+    if (isImage && file.size > MAX_IMAGE_BYTES) {
+      return NextResponse.json({ error: "Ukuran gambar maksimal 5MB" }, { status: 400 });
     }
 
-    const ext = file.type === "image/webp" ? "webp" : file.type === "image/png" ? "png" : "jpg";
+    if (isVideo && file.size > MAX_VIDEO_BYTES) {
+      return NextResponse.json(
+        { error: "Ukuran video upload maksimal 4MB. Untuk video lebih besar, gunakan link URL video." },
+        { status: 400 }
+      );
+    }
+
+    const ext =
+      file.type === "image/webp"
+        ? "webp"
+        : file.type === "image/png"
+          ? "png"
+          : file.type === "video/mp4"
+            ? "mp4"
+            : file.type === "video/webm"
+              ? "webm"
+              : file.type === "video/quicktime"
+                ? "mov"
+                : "jpg";
     const fileName = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
     const relativePath = path.posix.join(bucket, folderPrefix, fileName);
 
@@ -57,6 +81,57 @@ export async function POST(req: Request) {
         storage_path: proofStoragePath,
         image_url: `/api/files/payment-proof?path=${encodeURIComponent(proofStoragePath)}`,
         file_size_bytes: file.size,
+      });
+    }
+
+    const cloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim();
+    const apiKey = process.env.CLOUDINARY_API_KEY?.trim();
+    const apiSecret = process.env.CLOUDINARY_API_SECRET?.trim();
+
+    if (cloudName && apiKey && apiSecret) {
+      const folder = folderPrefix
+        ? `kostkita/${bucket}/${folderPrefix}`
+        : `kostkita/${bucket}`;
+      const timestamp = Math.floor(Date.now() / 1000);
+      const signaturePayload = `folder=${folder}&timestamp=${timestamp}${apiSecret}`;
+      const signature = crypto
+        .createHash("sha1")
+        .update(signaturePayload)
+        .digest("hex");
+
+      const cloudForm = new FormData();
+      cloudForm.append("file", new Blob([bytes], { type: file.type }), fileName);
+      cloudForm.append("api_key", apiKey);
+      cloudForm.append("timestamp", String(timestamp));
+      cloudForm.append("folder", folder);
+      cloudForm.append("signature", signature);
+
+      const resourceType = isVideo ? "video" : "image";
+      const cloudRes = await fetch(
+        `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/${resourceType}/upload`,
+        {
+          method: "POST",
+          body: cloudForm,
+        }
+      );
+      const cloudJson = (await cloudRes.json()) as {
+        secure_url?: string;
+        public_id?: string;
+        bytes?: number;
+        error?: { message?: string };
+      };
+
+      if (!cloudRes.ok || !cloudJson.secure_url) {
+        return NextResponse.json(
+          { error: cloudJson.error?.message ?? "Gagal mengunggah ke Cloudinary" },
+          { status: 502 }
+        );
+      }
+
+      return NextResponse.json({
+        storage_path: cloudJson.public_id ?? relativePath,
+        image_url: cloudJson.secure_url,
+        file_size_bytes: cloudJson.bytes ?? file.size,
       });
     }
 

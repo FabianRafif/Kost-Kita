@@ -1,5 +1,5 @@
 import { unstable_cache } from "next/cache";
-import { query, queryOne } from "./mysql";
+import { ensurePropertyFeatureColumns, query, queryOne } from "./mysql";
 import type {
   Facility,
   Property,
@@ -11,6 +11,7 @@ import type {
 
 async function fetchPublishedMarketplacePropertiesRaw(): Promise<Property[]> {
   try {
+    await ensurePropertyFeatureColumns();
     const props = await query<Property>(
       `SELECT p.*
        FROM properties p
@@ -49,6 +50,8 @@ async function fetchPublishedMarketplacePropertiesRaw(): Promise<Property[]> {
           ? JSON.parse(p.category_tags)
           : p.category_tags ?? [],
       is_published: Boolean(p.is_published),
+      is_verified: true,
+      video_url: p.video_url ?? null,
       property_images: images.filter((img) => img.property_id === p.id),
       property_facilities: propFacs
         .filter((f) => f.property_id === p.id)
@@ -92,13 +95,14 @@ const fetchPropertyDetailBySlugRaw = async (slug: string): Promise<{
   brand: PropertyBrand | null;
   rooms: Room[];
 }> => {
+  await ensurePropertyFeatureColumns();
   const prop = await queryOne<Property>(
     "SELECT * FROM properties WHERE slug = ? AND deleted_at IS NULL LIMIT 1",
     [slug]
   );
   if (!prop) return { property: null, brand: null, rooms: [] };
 
-  const [images, propFacs, brand, rooms] = await Promise.all([
+  const [images, propFacs, brand, rooms, activeSub] = await Promise.all([
     query<PropertyImage>(
       "SELECT * FROM property_images WHERE property_id = ? ORDER BY sort_order ASC",
       [prop.id]
@@ -115,6 +119,13 @@ const fetchPropertyDetailBySlugRaw = async (slug: string): Promise<{
     query<Room>(
       "SELECT * FROM rooms WHERE property_id = ? AND deleted_at IS NULL ORDER BY monthly_price ASC",
       [prop.id]
+    ),
+    queryOne<{ id: string }>(
+      `SELECT id FROM subscriptions
+       WHERE owner_id = ? AND subscription_status = 'active'
+         AND (end_date IS NULL OR end_date > NOW())
+       LIMIT 1`,
+      [prop.owner_id]
     ),
   ]);
 
@@ -135,6 +146,8 @@ const fetchPropertyDetailBySlugRaw = async (slug: string): Promise<{
           ? JSON.parse(prop.category_tags)
           : prop.category_tags ?? [],
       is_published: Boolean(prop.is_published),
+      is_verified: Boolean(activeSub),
+      video_url: prop.video_url ?? null,
       property_images: images,
       property_facilities: propFacs.map((f) => ({ facilities: f })),
     },

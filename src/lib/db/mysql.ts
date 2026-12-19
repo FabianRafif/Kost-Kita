@@ -4,6 +4,7 @@ import { Pool as PgPool, type PoolClient as PgPoolClient } from "pg";
 declare global {
   var __mysqlPool: MysqlPool | undefined;
   var __pgPool: PgPool | undefined;
+  var __propFeatureColsEnsured: Promise<void> | undefined;
 }
 
 function usePostgres(): boolean {
@@ -169,4 +170,43 @@ export async function withTransaction<T>(
   } finally {
     conn.release();
   }
+}
+
+export async function ensurePropertyFeatureColumns(): Promise<void> {
+  if (!isDatabaseConfigured()) return;
+  if (!global.__propFeatureColsEnsured) {
+    global.__propFeatureColsEnsured = (async () => {
+      try {
+        if (usePostgres()) {
+          await getPgPool().query(
+            "ALTER TABLE properties ADD COLUMN IF NOT EXISTS is_verified SMALLINT NOT NULL DEFAULT 0"
+          );
+          await getPgPool().query(
+            "ALTER TABLE properties ADD COLUMN IF NOT EXISTS video_url TEXT NULL"
+          );
+        } else {
+          const [verifiedCols] = await getPool().query<RowDataPacket[]>(
+            "SHOW COLUMNS FROM properties LIKE 'is_verified'"
+          );
+          if (verifiedCols.length === 0) {
+            await getPool().execute(
+              "ALTER TABLE properties ADD COLUMN is_verified TINYINT(1) NOT NULL DEFAULT 0"
+            );
+          }
+          const [videoCols] = await getPool().query<RowDataPacket[]>(
+            "SHOW COLUMNS FROM properties LIKE 'video_url'"
+          );
+          if (videoCols.length === 0) {
+            await getPool().execute(
+              "ALTER TABLE properties ADD COLUMN video_url VARCHAR(500) NULL"
+            );
+          }
+        }
+      } catch {
+        // Reset so a transient error can retry on next request
+        global.__propFeatureColsEnsured = undefined;
+      }
+    })();
+  }
+  await global.__propFeatureColsEnsured;
 }

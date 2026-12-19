@@ -1,12 +1,15 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { getCurrentUserContext } from "@/lib/auth/session";
-import { execute, query } from "@/lib/db/mysql";
+import { ensurePropertyFeatureColumns, execute, query } from "@/lib/db/mysql";
 
 export async function GET() {
   const ctx = await getCurrentUserContext();
   if (!ctx || ctx.role !== "super_admin") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
+
+  await ensurePropertyFeatureColumns();
 
   const properties = await query<{
     id: string;
@@ -19,13 +22,14 @@ export async function GET() {
     total_rooms: number;
     available_rooms: number;
     is_published: number;
+    is_verified: number;
     view_count: number;
     created_at: string;
     business_name: string;
     owner_email: string;
   }>(
     `SELECT p.id, p.title, p.slug, p.kost_type, p.city, p.district, p.min_price,
-            p.total_rooms, p.available_rooms, p.is_published, p.view_count, p.created_at,
+            p.total_rooms, p.available_rooms, p.is_published, p.is_verified, p.view_count, p.created_at,
             o.business_name, pr.email AS owner_email
      FROM properties p
      JOIN owners o ON o.id = p.owner_id
@@ -38,6 +42,7 @@ export async function GET() {
     properties: properties.map((p) => ({
       ...p,
       is_published: Boolean(p.is_published),
+      is_verified: Boolean(p.is_verified),
     })),
   });
 }
@@ -48,15 +53,32 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const { id, is_published } = await req.json();
+  await ensurePropertyFeatureColumns();
+  const body = await req.json();
+  const { id, is_published, is_verified } = body as {
+    id?: string;
+    is_published?: boolean;
+    is_verified?: boolean;
+  };
   if (!id) {
     return NextResponse.json({ error: "ID properti wajib diisi" }, { status: 400 });
   }
 
-  await execute("UPDATE properties SET is_published = ? WHERE id = ?", [
-    is_published ? 1 : 0,
-    id,
-  ]);
+  if (typeof is_published === "boolean") {
+    await execute("UPDATE properties SET is_published = ? WHERE id = ?", [
+      is_published ? 1 : 0,
+      id,
+    ]);
+  }
+  if (typeof is_verified === "boolean") {
+    await execute("UPDATE properties SET is_verified = ? WHERE id = ?", [
+      is_verified ? 1 : 0,
+      id,
+    ]);
+  }
+
+  revalidatePath("/");
+  revalidatePath("/kos/[slug]", "page");
   return NextResponse.json({ ok: true });
 }
 

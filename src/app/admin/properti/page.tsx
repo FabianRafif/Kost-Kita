@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Building2, Eye, EyeOff, Trash2, ExternalLink, Search } from "lucide-react";
+import { Building2, Eye, EyeOff, Trash2, ExternalLink, Search, BadgeCheck } from "lucide-react";
 import { formatRupiah } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, Badge } from "@/components/ui/badge";
@@ -20,6 +20,7 @@ interface AdminPropertyRow {
   total_rooms: number;
   available_rooms: number;
   is_published: boolean;
+  is_verified?: boolean;
   view_count: number;
   business_name: string;
   owner_email: string;
@@ -55,6 +56,24 @@ export default function AdminPropertiPage() {
     }
     toast({
       title: prop.is_published ? "Properti disembunyikan dari publik" : "Properti dipublikasikan",
+      type: "success",
+    });
+    void load();
+  };
+
+  const toggleVerify = async (prop: AdminPropertyRow) => {
+    const nextVerified = !prop.is_verified;
+    const res = await fetch("/api/admin/properties", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: prop.id, is_verified: nextVerified }),
+    });
+    if (!res.ok) {
+      toast({ title: "Gagal mengubah status verifikasi", type: "error" });
+      return;
+    }
+    toast({
+      title: nextVerified ? "Kos ditandai Terverifikasi" : "Verifikasi kos dicabut",
       type: "success",
     });
     void load();
@@ -121,7 +140,12 @@ export default function AdminPropertiPage() {
                       <div className="flex items-center gap-2">
                         <Building2 className="h-4 w-4 text-zinc-400 shrink-0" />
                         <div>
-                          <p className="font-bold text-zinc-900">{p.title}</p>
+                          <div className="flex items-center gap-1.5">
+                            <p className="font-bold text-zinc-900">{p.title}</p>
+                            {p.is_verified && (
+                              <BadgeCheck className="h-4 w-4 text-[#0F5BFF] shrink-0" />
+                            )}
+                          </div>
                           <p className="text-xs text-zinc-500">
                             {p.district}, {p.city} · {p.view_count} views
                           </p>
@@ -141,9 +165,16 @@ export default function AdminPropertiPage() {
                       </p>
                     </td>
                     <td className="p-4">
-                      <Badge variant={p.is_published ? "success" : "outline"}>
-                        {p.is_published ? "Tayang" : "Disembunyikan"}
-                      </Badge>
+                      <div className="flex flex-wrap gap-1.5">
+                        <Badge variant={p.is_published ? "success" : "outline"}>
+                          {p.is_published ? "Tayang" : "Disembunyikan"}
+                        </Badge>
+                        {p.is_verified && (
+                          <Badge variant="outline" className="border-blue-200 bg-blue-50 text-[#0F5BFF]">
+                            Terverifikasi
+                          </Badge>
+                        )}
+                      </div>
                     </td>
                     <td className="p-4 text-right">
                       <div className="inline-flex items-center gap-1.5">
@@ -152,6 +183,15 @@ export default function AdminPropertiPage() {
                             <ExternalLink className="h-3.5 w-3.5" />
                           </Button>
                         </Link>
+                        <Button
+                          size="sm"
+                          variant={p.is_verified ? "primary" : "outline"}
+                          onClick={() => void toggleVerify(p)}
+                          title={p.is_verified ? "Cabut verifikasi" : "Verifikasi kos"}
+                        >
+                          <BadgeCheck className="h-3.5 w-3.5" />
+                          {p.is_verified ? "Terverifikasi" : "Verifikasi"}
+                        </Button>
                         <Button
                           size="sm"
                           variant="outline"

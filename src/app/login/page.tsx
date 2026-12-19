@@ -8,12 +8,24 @@ import { BrandLogo } from "@/components/ui/brand-logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
+import { GoogleLoginButton } from "@/components/auth/google-login-button";
 
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const nextUrl = searchParams.get("next");
+  const googleError = searchParams.get("error");
   const { toast } = useToast();
+
+  React.useEffect(() => {
+    if (googleError) {
+      toast({
+        title: "Login Google gagal",
+        description: "Silakan coba lagi atau masuk dengan email.",
+        type: "error",
+      });
+    }
+  }, [googleError, toast]);
 
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
@@ -104,6 +116,14 @@ function LoginForm() {
               Masuk
             </Button>
           </form>
+
+          <div className="my-4 flex items-center gap-3">
+            <div className="h-px flex-1 bg-zinc-200" />
+            <span className="text-[11px] font-medium text-zinc-400">atau</span>
+            <div className="h-px flex-1 bg-zinc-200" />
+          </div>
+
+          <GoogleLoginButton nextUrl={nextUrl} />
 
           <p className="mt-6 text-center text-sm text-zinc-600">
             Belum punya akun?{" "}

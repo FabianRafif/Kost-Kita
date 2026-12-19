@@ -22,7 +22,10 @@ import {
   CalendarDays,
   Flag,
   MessageSquareWarning,
+  BadgeCheck,
+  Play,
 } from "lucide-react";
+import { PhotoZoomLightbox } from "./photo-zoom-lightbox";
 import { buildWhatsAppUrl, cn, formatDateID, formatRupiah } from "@/lib/utils";
 import { clearOptimisticFavorite, recordOptimisticFavorite } from "@/lib/favorites-sync";
 import type { Property, PropertyBrand, Room } from "@/types/database";
@@ -60,6 +63,8 @@ export function PropertyDetailClient({
   const [reviewCount, setReviewCount] = React.useState<number>(Number(initialProperty.review_count ?? 0));
   const [isFavorited, setIsFavorited] = React.useState(initialIsFavorited);
   const [activePhotoIndex, setActivePhotoIndex] = React.useState(0);
+  const [lightboxOpen, setLightboxOpen] = React.useState(false);
+  const [videoOpen, setVideoOpen] = React.useState(false);
   const [expandedDesc, setExpandedDesc] = React.useState(false);
   const [activeTab, setActiveTab] = React.useState<"tentang" | "fasilitas" | "kamar" | "lokasi" | "ulasan">("tentang");
   const trackRef = React.useRef<HTMLDivElement | null>(null);
@@ -136,6 +141,10 @@ export function PropertyDetailClient({
     const g = gestureRef.current;
     if (!g.active) return;
     g.active = false;
+    if (g.lock === "none" && allPhotos.length > 0) {
+      setLightboxOpen(true);
+      return;
+    }
     if (g.lock !== "x") return;
 
     const dt = Math.max(1, performance.now() - g.startTime);
@@ -635,6 +644,17 @@ export function PropertyDetailClient({
             </>
           )}
 
+          {property.video_url && (
+            <button
+              type="button"
+              onClick={() => setVideoOpen(true)}
+              className="absolute bottom-9 left-4 z-10 inline-flex items-center gap-1.5 rounded-full bg-black/70 px-3 py-1.5 text-[11px] font-semibold text-white backdrop-blur-sm hover:bg-black/85 active:scale-95 transition-transform cursor-pointer"
+            >
+              <Play className="h-3.5 w-3.5 fill-white" />
+              Video Tour
+            </button>
+          )}
+
           {/* Top Floating Controls */}
           <div className="absolute top-4 left-4 right-4 z-20 flex items-center justify-between pointer-events-none">
             <button
@@ -708,7 +728,15 @@ export function PropertyDetailClient({
 
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h1 className="text-xl sm:text-2xl font-bold text-zinc-900">{property.title}</h1>
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-xl sm:text-2xl font-bold text-zinc-900">{property.title}</h1>
+                {property.is_verified && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-[#0F5BFF] border border-blue-200">
+                    <BadgeCheck className="h-3.5 w-3.5" />
+                    Terverifikasi
+                  </span>
+                )}
+              </div>
               <div className="mt-1.5 flex items-center gap-1.5 text-sm text-zinc-500">
                 <MapPin className="h-4 w-4 shrink-0" />
                 <span>
@@ -1520,6 +1548,54 @@ export function PropertyDetailClient({
           </div>
         </div>
       </Modal>
+
+      {lightboxOpen && allPhotos.length > 0 && (
+        <PhotoZoomLightbox
+          photos={allPhotos}
+          initialIndex={activePhotoIndex}
+          title={property.title}
+          onClose={() => setLightboxOpen(false)}
+        />
+      )}
+
+      {videoOpen && property.video_url && (
+        <Modal
+          open={videoOpen}
+          onClose={() => setVideoOpen(false)}
+          title={`Video Tour — ${property.title}`}
+          maxWidthClass="max-w-2xl"
+        >
+          {(() => {
+            const vUrl = property.video_url;
+            const ytMatch = vUrl.match(
+              /(?:youtube\.com\/(?:watch\?v=|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/
+            );
+            if (ytMatch?.[1]) {
+              return (
+                <div className="aspect-video w-full overflow-hidden rounded-2xl bg-black">
+                  <iframe
+                    src={`https://www.youtube.com/embed/${ytMatch[1]}?autoplay=1&rel=0`}
+                    title={`Video Tour ${property.title}`}
+                    allow="autoplay; encrypted-media; picture-in-picture"
+                    allowFullScreen
+                    className="h-full w-full"
+                  />
+                </div>
+              );
+            }
+            return (
+              <video
+                src={vUrl}
+                controls
+                playsInline
+                autoPlay
+                preload="metadata"
+                className="w-full max-h-[75vh] rounded-2xl bg-black"
+              />
+            );
+          })()}
+        </Modal>
+      )}
     </div>
   );
 }

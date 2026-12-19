@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { ToastProvider } from "@/components/ui/toast";
 import { PwaInstallPrompt } from "@/components/pwa/install-prompt";
+import { OfflineBanner } from "@/components/ui/offline-banner";
+import { CompleteProfileModal } from "@/components/auth/complete-profile-modal";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -9,6 +11,9 @@ export const metadata: Metadata = {
   description:
     "Platform marketplace pencarian dan manajemen kos multi-tenant berbasis SaaS dengan update ketersediaan realtime.",
   manifest: "/manifest.json",
+  verification: {
+    google: "GCUm8Z3XHlfV3AFRHmXPHRHvZOyu8byQCwBG06Pblxs",
+  },
   openGraph: {
     title: "KostKita — Temukan Kos yang Cocok untuk Kamu",
     description:
@@ -41,7 +46,9 @@ export default function RootLayout({
     <html lang="id" className="h-full antialiased">
       <body className="min-h-full flex flex-col bg-white text-zinc-900 font-sans">
         <ToastProvider>
+          <OfflineBanner />
           {children}
+          <CompleteProfileModal />
           <PwaInstallPrompt />
         </ToastProvider>
       </body>

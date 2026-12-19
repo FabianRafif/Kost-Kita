@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Heart, MapPin, Star, DoorOpen, ArrowLeftRight, Check } from "lucide-react";
+import { Heart, MapPin, Star, DoorOpen, ArrowLeftRight, Check, BadgeCheck } from "lucide-react";
 import { cn, formatRupiah } from "@/lib/utils";
 import type { Property } from "@/types/database";
 
@@ -21,6 +21,7 @@ interface KostCardProps {
   onToggleFavorite?: (propertyId: string) => void;
   onToggleCompare?: (property: Property) => void;
   accentColor?: string;
+  distanceKm?: number | null;
 }
 
 export function KostCard({
@@ -30,6 +31,7 @@ export function KostCard({
   onToggleFavorite,
   onToggleCompare,
   accentColor,
+  distanceKm,
 }: KostCardProps) {
   const sortedImages = [...(property.property_images ?? [])].sort((a, b) => {
     if (a.is_primary !== b.is_primary) return a.is_primary ? -1 : 1;
@@ -133,15 +135,28 @@ export function KostCard({
             )}
           </div>
 
-          <h3 className="text-sm sm:text-base font-bold text-slate-900 line-clamp-1">
-            {property.title}
+          <h3 className="flex items-center gap-1.5 text-sm sm:text-base font-bold text-slate-900">
+            <span className="line-clamp-1">{property.title}</span>
+            {property.is_verified && (
+              <BadgeCheck
+                className="h-4 w-4 shrink-0 text-[#0F5BFF]"
+                aria-label="Kos Terverifikasi"
+              />
+            )}
           </h3>
 
-          <div className="flex items-center gap-1 text-xs text-slate-500">
-            <MapPin className="h-3.5 w-3.5 text-[#0F5BFF] shrink-0" />
-            <span className="line-clamp-1">
-              {[property.district, property.city].filter(Boolean).join(", ")}
-            </span>
+          <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
+            <div className="flex items-center gap-1 min-w-0">
+              <MapPin className="h-3.5 w-3.5 text-[#0F5BFF] shrink-0" />
+              <span className="line-clamp-1">
+                {[property.district, property.city].filter(Boolean).join(", ")}
+              </span>
+            </div>
+            {typeof distanceKm === "number" && (
+              <span className="shrink-0 rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-[#0F5BFF]">
+                {distanceKm < 1 ? `${Math.round(distanceKm * 1000)} m` : `${distanceKm.toFixed(1)} km`}
+              </span>
+            )}
           </div>
         </div>
 

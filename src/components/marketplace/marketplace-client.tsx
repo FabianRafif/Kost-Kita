@@ -20,6 +20,7 @@ import {
   CheckCircle2,
   Megaphone,
   Tag,
+  LocateFixed,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { clearOptimisticFavorite, recordOptimisticFavorite } from "@/lib/favorites-sync";
@@ -78,6 +79,9 @@ export function MarketplaceClient({
   const router = useRouter();
   const [searchQuery, setSearchQuery] = React.useState("");
   const [selectedCity, setSelectedCity] = React.useState("");
+  const [nearbyActive, setNearbyActive] = React.useState(false);
+  const [locating, setLocating] = React.useState(false);
+  const [userCoords, setUserCoords] = React.useState<{ lat: number; lng: number } | null>(null);
   const [selectedCategory, setSelectedCategory] = React.useState("all");
   const [maxPrice, setMaxPrice] = React.useState("");
   const [minPrice, setMinPrice] = React.useState("");
@@ -233,8 +237,62 @@ export function MarketplaceClient({
     });
   };
 
+  const handleToggleNearby = () => {
+    if (nearbyActive) {
+      setNearbyActive(false);
+      return;
+    }
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      toast({
+        title: "GPS tidak tersedia",
+        description: "Perangkat atau browser ini tidak mendukung akses lokasi.",
+        type: "error",
+      });
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setUserCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        setNearbyActive(true);
+        setSelectedCity("");
+        setLocating(false);
+        toast({ title: "Menampilkan kos terdekat dari lokasimu", type: "success" });
+      },
+      () => {
+        setLocating(false);
+        toast({
+          title: "Lokasi tidak diizinkan",
+          description: "Aktifkan izin lokasi untuk mengurutkan kos terdekat.",
+          type: "info",
+        });
+      },
+      { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 }
+    );
+  };
+
+  const distanceById = React.useMemo(() => {
+    const map = new Map<string, number>();
+    if (!userCoords) return map;
+    const toRad = (deg: number) => (deg * Math.PI) / 180;
+    for (const p of properties) {
+      if (p.latitude == null || p.longitude == null) continue;
+      const dLat = toRad(p.latitude - userCoords.lat);
+      const dLng = toRad(p.longitude - userCoords.lng);
+      const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(toRad(userCoords.lat)) *
+          Math.cos(toRad(p.latitude)) *
+          Math.sin(dLng / 2) *
+          Math.sin(dLng / 2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      map.set(p.id, 6371 * c);
+    }
+    return map;
+  }, [properties, userCoords]);
+
   const filtered = React.useMemo(() => {
-    return properties.filter((p) => {
+    const base = properties.filter((p) => {
       if (selectedCity && p.city.toLowerCase() !== selectedCity.toLowerCase()) return false;
       if (districtFilter && !p.district.toLowerCase().includes(districtFilter.toLowerCase())) {
         return false;
@@ -264,9 +322,20 @@ export function MarketplaceClient({
       }
       return true;
     });
+    if (nearbyActive && userCoords) {
+      return [...base].sort((a, b) => {
+        const da = distanceById.get(a.id) ?? Number.POSITIVE_INFINITY;
+        const db = distanceById.get(b.id) ?? Number.POSITIVE_INFINITY;
+        return da - db;
+      });
+    }
+    return base;
   }, [
     properties,
     selectedCity,
+    nearbyActive,
+    userCoords,
+    distanceById,
     districtFilter,
     selectedCategory,
     searchQuery,
@@ -597,23 +666,43 @@ export function MarketplaceClient({
               <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
                 <button
                   type="button"
-                  onClick={() => setSelectedCity("")}
+                  onClick={() => {
+                    setNearbyActive(false);
+                    setSelectedCity("");
+                  }}
                   className={cn(
                     "shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold transition-all cursor-pointer",
-                    selectedCity === ""
+                    selectedCity === "" && !nearbyActive
                       ? "bg-[#0F5BFF] text-white shadow-sm shadow-blue-500/20"
                       : "border border-slate-200 bg-white text-slate-700 hover:border-blue-200 hover:bg-blue-50/40"
                   )}
                 >
                   Semua Area
                 </button>
+                <button
+                  type="button"
+                  onClick={handleToggleNearby}
+                  disabled={locating}
+                  className={cn(
+                    "shrink-0 inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition-all cursor-pointer",
+                    nearbyActive
+                      ? "bg-[#0F5BFF] text-white shadow-sm shadow-blue-500/20"
+                      : "border border-slate-200 bg-white text-slate-700 hover:border-blue-200 hover:bg-blue-50/40"
+                  )}
+                >
+                  <LocateFixed className={cn("h-3 w-3", nearbyActive ? "text-white" : "text-[#0F5BFF]")} />
+                  {locating ? "Mencari..." : "Terdekat"}
+                </button>
                 {cities.map((city) => {
-                  const active = selectedCity.toLowerCase() === city.toLowerCase();
+                  const active = !nearbyActive && selectedCity.toLowerCase() === city.toLowerCase();
                   return (
                     <button
                       key={city}
                       type="button"
-                      onClick={() => setSelectedCity(city)}
+                      onClick={() => {
+                        setNearbyActive(false);
+                        setSelectedCity(city);
+                      }}
                       className={cn(
                         "shrink-0 inline-flex items-center gap-1 rounded-full px-4 py-1.5 text-xs font-semibold transition-all cursor-pointer",
                         active
@@ -714,6 +803,7 @@ export function MarketplaceClient({
                   isCompared={compareIds.includes(prop.id)}
                   onToggleFavorite={toggleFavorite}
                   onToggleCompare={toggleCompare}
+                  distanceKm={nearbyActive ? distanceById.get(prop.id) ?? null : null}
                 />
               ))}
             </div>
@@ -745,6 +835,7 @@ export function MarketplaceClient({
                   isCompared={compareIds.includes(prop.id)}
                   onToggleFavorite={toggleFavorite}
                   onToggleCompare={toggleCompare}
+                  distanceKm={nearbyActive ? distanceById.get(prop.id) ?? null : null}
                 />
               ))}
             </div>
@@ -776,6 +867,7 @@ export function MarketplaceClient({
                   isCompared={compareIds.includes(prop.id)}
                   onToggleFavorite={toggleFavorite}
                   onToggleCompare={toggleCompare}
+                  distanceKm={nearbyActive ? distanceById.get(prop.id) ?? null : null}
                 />
               ))}
             </div>

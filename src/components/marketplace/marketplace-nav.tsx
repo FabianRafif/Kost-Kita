@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Home, Heart, ArrowLeftRight, User } from "lucide-react";
 import { BrandLogo } from "@/components/ui/brand-logo";
+import { NotificationBell } from "@/components/marketplace/notification-bell";
 import { cn } from "@/lib/utils";
 
 export function MarketplaceNav({
@@ -168,13 +169,16 @@ export function MarketplaceNav({
 
           <div className="flex items-center gap-2">
             {isLoggedIn ? (
-              <Link
-                href={userRole === "public" ? "/profil" : dashboardHref}
-                className="inline-flex items-center gap-2 rounded-full bg-[#0F5BFF] px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-blue-500/25 hover:bg-[#0B49D1] transition-colors"
-              >
-                <User className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Akun Saya</span>
-              </Link>
+              <>
+                <NotificationBell />
+                <Link
+                  href={userRole === "public" ? "/profil" : dashboardHref}
+                  className="inline-flex items-center gap-2 rounded-full bg-[#0F5BFF] px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-blue-500/25 hover:bg-[#0B49D1] transition-colors"
+                >
+                  <User className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Akun Saya</span>
+                </Link>
+              </>
             ) : (
               <Link
                 href="/login"
