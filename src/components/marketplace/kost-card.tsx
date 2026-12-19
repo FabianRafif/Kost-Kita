@@ -59,8 +59,8 @@ export function KostCard({
           )}
         </Link>
 
-        {property.is_demo && (
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex items-center justify-center bg-amber-500/95 px-3 py-1.5 shadow-sm backdrop-blur-xs">
+        {Boolean(property.is_demo) && (
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-center bg-amber-400 px-3 py-1.5 shadow-sm">
             <span className="text-[11px] font-extrabold tracking-wide text-slate-950">
               Hanya Contoh,Tidak Untuk di pesan
             </span>
@@ -68,7 +68,12 @@ export function KostCard({
         )}
 
         {/* Top Badges (Reference style frosted pills) */}
-        <div className="absolute top-3 left-3 flex items-center gap-1.5">
+        <div
+          className={cn(
+            "absolute left-3 z-10 flex items-center gap-1.5",
+            property.is_demo ? "top-10" : "top-3"
+          )}
+        >
           <span
             className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold text-white shadow-sm"
             style={{ backgroundColor: accentColor || "#0F5BFF" }}
@@ -91,7 +96,12 @@ export function KostCard({
         </div>
 
         {/* Favorite & Compare Actions */}
-        <div className="absolute top-3 right-3 flex items-center gap-1.5">
+        <div
+          className={cn(
+            "absolute right-3 z-10 flex items-center gap-1.5",
+            property.is_demo ? "top-10" : "top-3"
+          )}
+        >
           {onToggleCompare && (
             <button
               type="button"
