@@ -43,6 +43,8 @@ interface PropertyDetailClientProps {
   initialReviews?: PropertyReviewRow[];
   initialIsFavorited: boolean;
   userId: string | null;
+  initialUserName?: string;
+  initialUserPhone?: string;
 }
 
 export function PropertyDetailClient({
@@ -52,6 +54,8 @@ export function PropertyDetailClient({
   initialReviews = [],
   initialIsFavorited,
   userId,
+  initialUserName = "",
+  initialUserPhone = "",
 }: PropertyDetailClientProps) {
   const router = useRouter();
   const { toast } = useToast();
@@ -160,8 +164,8 @@ export function PropertyDetailClient({
   // Inquiry Modal
   const [inquiryOpen, setInquiryOpen] = React.useState(false);
   const [selectedRoom, setSelectedRoom] = React.useState<Room | null>(null);
-  const [senderName, setSenderName] = React.useState("");
-  const [senderWhatsapp, setSenderWhatsapp] = React.useState("");
+  const [senderName, setSenderName] = React.useState(initialUserName);
+  const [senderWhatsapp, setSenderWhatsapp] = React.useState(initialUserPhone);
   const [message, setMessage] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
 
@@ -173,8 +177,8 @@ export function PropertyDetailClient({
   );
   const [bookingDurationType, setBookingDurationType] = React.useState<"bulanan" | "tahunan">("bulanan");
   const [bookingDurationCount, setBookingDurationCount] = React.useState("1");
-  const [bookingName, setBookingName] = React.useState("");
-  const [bookingWa, setBookingWa] = React.useState("");
+  const [bookingName, setBookingName] = React.useState(initialUserName);
+  const [bookingWa, setBookingWa] = React.useState(initialUserPhone);
   const [bookingNotes, setBookingNotes] = React.useState("");
   const [submittingBooking, setSubmittingBooking] = React.useState(false);
 
@@ -189,10 +193,44 @@ export function PropertyDetailClient({
   const [complaintRoomId, setComplaintRoomId] = React.useState("");
   const [complaintCategory, setComplaintCategory] = React.useState("Listrik & AC");
   const [complaintTitle, setComplaintTitle] = React.useState("");
-  const [complaintName, setComplaintName] = React.useState("");
-  const [complaintWa, setComplaintWa] = React.useState("");
+  const [complaintName, setComplaintName] = React.useState(initialUserName);
+  const [complaintWa, setComplaintWa] = React.useState(initialUserPhone);
   const [complaintDesc, setComplaintDesc] = React.useState("");
   const [submittingComplaint, setSubmittingComplaint] = React.useState(false);
+
+  React.useEffect(() => {
+    const applyProfile = (name: string, wa: string) => {
+      if (name) {
+        setSenderName((prev) => prev || name);
+        setBookingName((prev) => prev || name);
+        setComplaintName((prev) => prev || name);
+      }
+      if (wa) {
+        setSenderWhatsapp((prev) => prev || wa);
+        setBookingWa((prev) => prev || wa);
+        setComplaintWa((prev) => prev || wa);
+      }
+    };
+
+    if (typeof window !== "undefined") {
+      try {
+        const raw = window.sessionStorage.getItem("kostkita_profile_cache");
+        if (raw) {
+          const cached = JSON.parse(raw) as { fullName?: string; phone?: string };
+          applyProfile(cached.fullName ?? "", cached.phone ?? "");
+        }
+      } catch {
+        // Ignore storage errors
+      }
+    }
+
+    const onProfileUpdated = (e: Event) => {
+      const detail = (e as CustomEvent<{ fullName?: string; phone?: string }>).detail;
+      if (detail) applyProfile(detail.fullName ?? "", detail.phone ?? "");
+    };
+    window.addEventListener("kostkita:profile-updated", onProfileUpdated);
+    return () => window.removeEventListener("kostkita:profile-updated", onProfileUpdated);
+  }, []);
 
   const handleSendComplaint = async (e: React.FormEvent) => {
     e.preventDefault();

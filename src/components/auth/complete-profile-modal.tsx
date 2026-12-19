@@ -45,10 +45,26 @@ export function CompleteProfileModal() {
         const user = data.user;
         if (!user || user.role !== "public") return;
 
+        const pName = String(user.profile?.full_name ?? "").trim();
         const pPhone = String(user.profile?.phone ?? "").trim();
         const pCity = String(user.profile?.city ?? "").trim();
+        if (typeof window !== "undefined" && (pName || pPhone)) {
+          try {
+            window.sessionStorage.setItem(
+              "kostkita_profile_cache",
+              JSON.stringify({ fullName: pName, phone: pPhone })
+            );
+            window.dispatchEvent(
+              new CustomEvent("kostkita:profile-updated", {
+                detail: { fullName: pName, phone: pPhone },
+              })
+            );
+          } catch {
+            // Ignore storage errors
+          }
+        }
         if (!pPhone || !pCity) {
-          setFullName(String(user.profile?.full_name ?? ""));
+          setFullName(pName);
           setPhone(pPhone);
           setCity(pCity);
           setOpen(true);
@@ -134,6 +150,23 @@ export function CompleteProfileModal() {
       if (!res.ok) {
         toast({ title: "Gagal menyimpan profil", type: "error" });
         return;
+      }
+      const savedName = fullName.trim() || "Pengguna KostKita";
+      const savedPhone = phone.trim();
+      if (typeof window !== "undefined") {
+        try {
+          window.sessionStorage.setItem(
+            "kostkita_profile_cache",
+            JSON.stringify({ fullName: savedName, phone: savedPhone })
+          );
+          window.dispatchEvent(
+            new CustomEvent("kostkita:profile-updated", {
+              detail: { fullName: savedName, phone: savedPhone },
+            })
+          );
+        } catch {
+          // Ignore storage errors
+        }
       }
       toast({ title: "Profil berhasil dilengkapi", type: "success" });
       setOpen(false);

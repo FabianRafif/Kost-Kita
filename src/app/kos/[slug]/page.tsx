@@ -67,7 +67,7 @@ export default async function PropertyDetailPage({
     notFound();
   }
 
-  const [fav, reviews] = await Promise.all([
+  const [fav, reviews, profile] = await Promise.all([
     userCtx
       ? queryOne<{ id: string }>(
           "SELECT id FROM favorites WHERE user_id = ? AND property_id = ? LIMIT 1",
@@ -80,6 +80,12 @@ export default async function PropertyDetailPage({
        ORDER BY is_verified_tenant DESC, created_at DESC`,
       [property.id]
     ).catch(() => [] as PropertyReviewRow[]),
+    userCtx
+      ? queryOne<{ full_name: string | null; phone: string | null }>(
+          "SELECT full_name, phone FROM profiles WHERE id = ? LIMIT 1",
+          [userCtx.userId]
+        ).catch(() => null)
+      : Promise.resolve(null),
   ]);
 
   const isFavorited = Boolean(fav);
@@ -92,6 +98,8 @@ export default async function PropertyDetailPage({
       initialReviews={reviews}
       initialIsFavorited={isFavorited}
       userId={userCtx?.userId ?? null}
+      initialUserName={profile?.full_name ?? ""}
+      initialUserPhone={profile?.phone ?? ""}
     />
   );
 }

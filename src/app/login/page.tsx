@@ -84,7 +84,7 @@ function LoginForm() {
             <BrandLogo size="md" />
             <div>
               <h1 className="text-base font-bold text-zinc-900">Masuk ke Akun</h1>
-              <p className="text-xs text-zinc-500">Pencari Kos, Mitra Pemilik, atau Super Admin</p>
+              <p className="text-xs text-zinc-500">Pencari Kos atau Mitra Pemilik</p>
             </div>
           </div>
 
@@ -131,67 +131,6 @@ function LoginForm() {
               Daftar Sekarang
             </Link>
           </p>
-
-          <div className="mt-6 border-t border-zinc-100 pt-5 space-y-3">
-            <p className="text-xs font-bold uppercase tracking-wider text-zinc-400">
-              Akun Demo Cepat (Password: demo12345)
-            </p>
-            <div className="space-y-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setEmail("admin@kostkita.demo");
-                  setPassword("demo12345");
-                }}
-                className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-left text-xs hover:border-[#0F5BFF] hover:bg-blue-50/40 cursor-pointer"
-              >
-                <span className="font-bold text-zinc-900">Super Admin</span>{" "}
-                <span className="text-zinc-500">· admin@kostkita.demo</span>
-              </button>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                {[
-                  { label: "Pengusaha 1 (Mawar)", email: "mitra1@kostkita.demo" },
-                  { label: "Pengusaha 2 (Melati)", email: "mitra2@kostkita.demo" },
-                  { label: "Pengusaha 3 (Anggrek)", email: "mitra3@kostkita.demo" },
-                  { label: "Pengusaha 4 (Cempaka)", email: "mitra4@kostkita.demo" },
-                  { label: "Pengusaha 5 (Kenanga)", email: "mitra5@kostkita.demo" },
-                ].map((m) => (
-                  <button
-                    key={m.email}
-                    type="button"
-                    onClick={() => {
-                      setEmail(m.email);
-                      setPassword("demo12345");
-                    }}
-                    className="rounded-xl border border-zinc-200 bg-white px-2.5 py-1.5 text-left text-[11px] hover:border-[#0F5BFF] hover:bg-blue-50/40 cursor-pointer truncate"
-                  >
-                    <span className="font-semibold text-zinc-800">{m.label}</span>
-                  </button>
-                ))}
-              </div>
-
-              <div className="grid grid-cols-3 gap-1.5">
-                {[
-                  { label: "User 1", email: "user1@kostkita.demo" },
-                  { label: "User 2", email: "user2@kostkita.demo" },
-                  { label: "User 3", email: "user3@kostkita.demo" },
-                ].map((u) => (
-                  <button
-                    key={u.email}
-                    type="button"
-                    onClick={() => {
-                      setEmail(u.email);
-                      setPassword("demo12345");
-                    }}
-                    className="rounded-xl border border-zinc-200 bg-white px-2.5 py-1.5 text-center text-[11px] font-semibold text-zinc-700 hover:border-[#0F5BFF] hover:bg-blue-50/40 cursor-pointer"
-                  >
-                    {u.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
         </div>
       </div>
     </div>

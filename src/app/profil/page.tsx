@@ -131,6 +131,21 @@ export default function ProfilPage() {
         toast({ title: "Gagal menyimpan", type: "error" });
         return;
       }
+      if (typeof window !== "undefined") {
+        try {
+          window.sessionStorage.setItem(
+            "kostkita_profile_cache",
+            JSON.stringify({ fullName: fullName.trim(), phone: phone.trim() })
+          );
+          window.dispatchEvent(
+            new CustomEvent("kostkita:profile-updated", {
+              detail: { fullName: fullName.trim(), phone: phone.trim() },
+            })
+          );
+        } catch {
+          // Ignore
+        }
+      }
       toast({ title: "Profil diperbarui", type: "success" });
     } finally {
       setSaving(false);

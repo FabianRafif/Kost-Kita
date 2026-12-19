@@ -1,4 +1,4 @@
-import { query, queryOne } from "@/lib/db/mysql";
+import { execute, query, queryOne } from "@/lib/db/mysql";
 import type { Package, PackageFeature, Subscription } from "@/types/database";
 import { hasFeatureEntitlement, isSubscriptionActive } from "@/lib/domain/subscription";
 
@@ -52,6 +52,18 @@ export async function getMitraSubscriptionContext(ownerId: string) {
     : null;
 
   const active = isSubscriptionActive(subscription);
+
+  // Automatically close features & listings when 1-month trial / subscription expires
+  if (subRow && !active && subRow.subscription_status === "active") {
+    await Promise.all([
+      execute(
+        "UPDATE subscriptions SET subscription_status = 'expired', payment_status = 'expired' WHERE id = ?",
+        [subRow.id]
+      ),
+      execute("UPDATE properties SET is_published = 0 WHERE owner_id = ?", [ownerId]),
+      execute("UPDATE property_brands SET is_published = 0 WHERE owner_id = ?", [ownerId]),
+    ]).catch(() => undefined);
+  }
 
   return {
     subscription,

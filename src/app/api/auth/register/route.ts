@@ -61,9 +61,30 @@ export async function POST(req: Request) {
         const uniqueSlug = `${baseSlug}-${Math.random().toString(36).slice(2, 6)}`;
 
         await conn.execute(
-          "INSERT INTO property_brands (id, owner_id, slug, brand_name, whatsapp_number, city, primary_color, is_published) VALUES (?, ?, ?, ?, ?, ?, '#18181B', 0)",
+          "INSERT INTO property_brands (id, owner_id, slug, brand_name, whatsapp_number, city, primary_color, is_published) VALUES (?, ?, ?, ?, ?, ?, '#18181B', 1)",
           [crypto.randomUUID(), ownerId, uniqueSlug, bizName, whatsappNumber ?? "", city ?? ""]
         );
+
+        // Grant automatic 1-month (30-day) full-feature free trial
+        const [pkgRows] = await conn.query<RowDataPacket[]>(
+          "SELECT id FROM packages WHERE is_active = 1 ORDER BY max_rooms DESC, monthly_price DESC LIMIT 1"
+        );
+        const trialPkgId = pkgRows[0]?.id as string | undefined;
+        if (trialPkgId) {
+          const subId = crypto.randomUUID();
+          const startDate = new Date();
+          const endDate = new Date(startDate.getTime() + 30 * 24 * 60 * 60 * 1000);
+          await conn.execute(
+            `INSERT INTO subscriptions (id, owner_id, package_id, billing_cycle, start_date, end_date, subscription_status, payment_status)
+             VALUES (?, ?, ?, 'monthly', ?, ?, 'active', 'trial')`,
+            [subId, ownerId, trialPkgId, startDate, endDate]
+          );
+          await conn.execute(
+            `INSERT INTO subscription_history (id, subscription_id, owner_id, previous_package_id, new_package_id, action, notes)
+             VALUES (?, ?, ?, NULL, ?, 'trial_activated', 'Gratis 1 bulan uji coba semua fitur')`,
+            [crypto.randomUUID(), subId, ownerId, trialPkgId]
+          );
+        }
 
         // Notify super_admins
         const [admins] = await conn.query<RowDataPacket[]>(

