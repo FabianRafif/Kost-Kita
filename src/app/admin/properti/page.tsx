@@ -21,6 +21,7 @@ interface AdminPropertyRow {
   available_rooms: number;
   is_published: boolean;
   is_verified?: boolean;
+  is_demo?: boolean;
   view_count: number;
   business_name: string;
   owner_email: string;
@@ -74,6 +75,24 @@ export default function AdminPropertiPage() {
     }
     toast({
       title: nextVerified ? "Kos ditandai Terverifikasi" : "Verifikasi kos dicabut",
+      type: "success",
+    });
+    void load();
+  };
+
+  const toggleDemo = async (prop: AdminPropertyRow) => {
+    const nextDemo = !prop.is_demo;
+    const res = await fetch("/api/admin/properties", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: prop.id, is_demo: nextDemo }),
+    });
+    if (!res.ok) {
+      toast({ title: "Gagal mengubah status demo", type: "error" });
+      return;
+    }
+    toast({
+      title: nextDemo ? "Ditandai sebagai Properti Demo" : "Ditandai sebagai Properti Mitra Asli",
       type: "success",
     });
     void load();
@@ -174,6 +193,12 @@ export default function AdminPropertiPage() {
                             Terverifikasi
                           </Badge>
                         )}
+                        <Badge
+                          variant={p.is_demo ? "warning" : "outline"}
+                          className={!p.is_demo ? "border-emerald-200 bg-emerald-50 text-emerald-700" : undefined}
+                        >
+                          {p.is_demo ? "Demo" : "Mitra Asli"}
+                        </Badge>
                       </div>
                     </td>
                     <td className="p-4 text-right">
@@ -183,6 +208,14 @@ export default function AdminPropertiPage() {
                             <ExternalLink className="h-3.5 w-3.5" />
                           </Button>
                         </Link>
+                        <Button
+                          size="sm"
+                          variant={p.is_demo ? "outline" : "ghost"}
+                          onClick={() => void toggleDemo(p)}
+                          title={p.is_demo ? "Ubah ke Mitra Asli" : "Tandai sebagai Demo"}
+                        >
+                          {p.is_demo ? "Jadikan Mitra" : "Tandai Demo"}
+                        </Button>
                         <Button
                           size="sm"
                           variant={p.is_verified ? "primary" : "outline"}

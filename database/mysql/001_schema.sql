@@ -34,7 +34,7 @@ CREATE TABLE IF NOT EXISTS profiles (
 CREATE TABLE IF NOT EXISTS user_roles (
   id CHAR(36) PRIMARY KEY,
   user_id CHAR(36) NOT NULL UNIQUE,
-  role ENUM('public', 'mitra', 'super_admin') NOT NULL DEFAULT 'public',
+  role ENUM('public', 'mitra', 'mitra_admin', 'super_admin') NOT NULL DEFAULT 'public',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   CONSTRAINT fk_user_roles_profile FOREIGN KEY (user_id) REFERENCES profiles(id) ON DELETE CASCADE

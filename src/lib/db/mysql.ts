@@ -184,6 +184,9 @@ export async function ensurePropertyFeatureColumns(): Promise<void> {
           await getPgPool().query(
             "ALTER TABLE properties ADD COLUMN IF NOT EXISTS video_url TEXT NULL"
           );
+          await getPgPool().query(
+            "ALTER TABLE properties ADD COLUMN IF NOT EXISTS is_demo SMALLINT NOT NULL DEFAULT 0"
+          );
         } else {
           const [verifiedCols] = await getPool().query<RowDataPacket[]>(
             "SHOW COLUMNS FROM properties LIKE 'is_verified'"
@@ -199,6 +202,14 @@ export async function ensurePropertyFeatureColumns(): Promise<void> {
           if (videoCols.length === 0) {
             await getPool().execute(
               "ALTER TABLE properties ADD COLUMN video_url VARCHAR(500) NULL"
+            );
+          }
+          const [demoCols] = await getPool().query<RowDataPacket[]>(
+            "SHOW COLUMNS FROM properties LIKE 'is_demo'"
+          );
+          if (demoCols.length === 0) {
+            await getPool().execute(
+              "ALTER TABLE properties ADD COLUMN is_demo TINYINT(1) NOT NULL DEFAULT 0"
             );
           }
         }

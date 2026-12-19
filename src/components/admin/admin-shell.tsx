@@ -19,32 +19,38 @@ import {
   Menu,
   X,
   ExternalLink,
+  ClipboardEdit,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import type { AppRole } from "@/types/database";
 
 const ADMIN_NAV = [
-  { href: "/admin", label: "Ringkasan", icon: LayoutDashboard },
-  { href: "/admin/mitra", label: "Manajemen Mitra", icon: Users },
-  { href: "/admin/properti", label: "Moderasi Properti", icon: Building2 },
-  { href: "/admin/pengguna", label: "Manajemen Pengguna", icon: UserCog },
-  { href: "/admin/promo", label: "Running Text & Promo", icon: Megaphone },
-  { href: "/admin/laporan", label: "Laporan Pengaduan", icon: Flag },
-  { href: "/admin/audit-log", label: "Audit Trail", icon: History },
-  { href: "/admin/pembayaran", label: "Verifikasi QRIS", icon: QrCode },
-  { href: "/admin/paket", label: "Manajemen Paket", icon: PackageIcon },
-  { href: "/admin/pengaturan", label: "Pengaturan Platform", icon: Settings },
+  { href: "/admin", label: "Ringkasan", icon: LayoutDashboard, roles: ["super_admin", "mitra_admin"] },
+  { href: "/admin/fasilitasi", label: "Fasilitasi Mitra", icon: ClipboardEdit, roles: ["super_admin", "mitra_admin"] },
+  { href: "/admin/mitra", label: "Manajemen Mitra", icon: Users, roles: ["super_admin", "mitra_admin"] },
+  { href: "/admin/properti", label: "Moderasi Properti", icon: Building2, roles: ["super_admin", "mitra_admin"] },
+  { href: "/admin/pengguna", label: "Manajemen Pengguna", icon: UserCog, roles: ["super_admin"] },
+  { href: "/admin/promo", label: "Running Text & Promo", icon: Megaphone, roles: ["super_admin"] },
+  { href: "/admin/laporan", label: "Laporan Pengaduan", icon: Flag, roles: ["super_admin"] },
+  { href: "/admin/audit-log", label: "Audit Trail", icon: History, roles: ["super_admin"] },
+  { href: "/admin/pembayaran", label: "Verifikasi QRIS", icon: QrCode, roles: ["super_admin"] },
+  { href: "/admin/paket", label: "Manajemen Paket", icon: PackageIcon, roles: ["super_admin"] },
+  { href: "/admin/pengaturan", label: "Pengaturan Platform", icon: Settings, roles: ["super_admin"] },
 ];
 
 export function AdminShell({
   pendingPaymentsCount = 0,
+  userRole = "super_admin",
   children,
 }: {
   pendingPaymentsCount?: number;
+  userRole?: AppRole;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = React.useState(false);
+  const visibleNav = ADMIN_NAV.filter((item) => item.roles.includes(userRole));
 
   const handleLogout = async () => {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -62,7 +68,9 @@ export function AdminShell({
             </div>
             <div>
               <p className="text-sm font-bold text-zinc-900">KostKita Admin</p>
-              <p className="text-[11px] text-zinc-500">Super Administrator</p>
+              <p className="text-[11px] text-zinc-500">
+                {userRole === "mitra_admin" ? "Admin Fasilitator Mitra" : "Super Administrator"}
+              </p>
             </div>
           </Link>
           <button
@@ -75,7 +83,7 @@ export function AdminShell({
         </div>
 
         <nav className="space-y-0.5">
-          {ADMIN_NAV.map((item) => {
+          {visibleNav.map((item) => {
             const Icon = item.icon;
             const active =
               item.href === "/admin"

@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import crypto from "crypto";
-import { getCurrentUserContext } from "@/lib/auth/session";
+import { getCurrentUserContext, isAdminRole } from "@/lib/auth/session";
 import { execute, query, queryOne, withTransaction } from "@/lib/db/mysql";
 import { logAuditEvent } from "@/lib/audit";
 import type { Package } from "@/types/database";
 
 export async function GET() {
   const ctx = await getCurrentUserContext();
-  if (!ctx || ctx.role !== "super_admin") {
+  if (!ctx || !isAdminRole(ctx.role)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -71,11 +71,46 @@ export async function GET() {
 
 export async function PATCH(req: Request) {
   const ctx = await getCurrentUserContext();
-  if (!ctx || ctx.role !== "super_admin") {
+  if (!ctx || !isAdminRole(ctx.role)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
   const body = await req.json();
+
+  if (body.action === "update_details") {
+    const ownerId = String(body.id ?? "");
+    const businessName = String(body.business_name ?? "").trim();
+    const whatsappNumber = String(body.whatsapp_number ?? "").trim();
+    const address = String(body.address ?? "").trim();
+    const city = String(body.city ?? "").trim();
+
+    if (!ownerId || !businessName) {
+      return NextResponse.json({ error: "ID mitra dan nama usaha wajib diisi." }, { status: 400 });
+    }
+
+    await execute(
+      "UPDATE owners SET business_name = ?, whatsapp_number = ?, address = ?, city = ? WHERE id = ?",
+      [businessName, whatsappNumber, address, city, ownerId]
+    );
+    await execute(
+      "UPDATE property_brands SET brand_name = ?, whatsapp_number = ?, address = ?, city = ? WHERE owner_id = ?",
+      [businessName, whatsappNumber, address, city, ownerId]
+    );
+
+    await logAuditEvent({
+      actorId: ctx.userId,
+      action: "FACILITATE_MITRA_DETAILS",
+      entityType: "owner",
+      entityId: ownerId,
+      metadata: { businessName, city, address },
+    });
+
+    return NextResponse.json({ ok: true });
+  }
+
+  if (ctx.role !== "super_admin") {
+    return NextResponse.json({ error: "Hanya Admin Pusat yang dapat mengubah paket atau status mitra." }, { status: 403 });
+  }
 
   if (body.action === "assign_package") {
     const ownerId = String(body.id ?? "");

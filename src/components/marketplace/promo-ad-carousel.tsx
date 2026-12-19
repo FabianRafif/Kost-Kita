@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight, Tag } from "lucide-react";
-import type { AdBannerItem } from "@/app/api/marketplace/promo/route";
+import type { AdBannerItem } from "@/lib/promo-defaults";
 
 export function PromoAdCarousel({ banners }: { banners: AdBannerItem[] }) {
   const [activeIndex, setActiveIndex] = React.useState(0);

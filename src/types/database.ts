@@ -1,4 +1,4 @@
-export type AppRole = "public" | "mitra" | "super_admin";
+export type AppRole = "public" | "mitra" | "mitra_admin" | "super_admin";
 export type OwnerStatus = "active" | "suspended";
 export type BillingCycle = "monthly" | "yearly";
 export type SubscriptionStatus = "pending" | "active" | "expired" | "cancelled";
@@ -184,6 +184,7 @@ export interface Property {
   whatsapp_clicks: number;
   is_published: boolean;
   is_verified?: boolean;
+  is_demo?: boolean;
   video_url?: string | null;
   created_at: string;
   property_images?: PropertyImage[];

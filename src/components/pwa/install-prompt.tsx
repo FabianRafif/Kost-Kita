@@ -14,6 +14,8 @@ export function PwaInstallPrompt() {
   const [dismissed, setDismissed] = React.useState(false);
 
   React.useEffect(() => {
+    if ("AndroidAuth" in window) return;
+
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     }

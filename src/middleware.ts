@@ -22,9 +22,28 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(redirectUrl);
   }
 
-  if (pathname.startsWith("/admin") && session.role !== "super_admin") {
+  const isAdmin = session.role === "super_admin" || session.role === "mitra_admin";
+  if (pathname.startsWith("/admin") && !isAdmin) {
     const redirectUrl = request.nextUrl.clone();
     redirectUrl.pathname = "/";
+    return NextResponse.redirect(redirectUrl);
+  }
+
+  const superAdminOnlyPaths = [
+    "/admin/pengguna",
+    "/admin/promo",
+    "/admin/laporan",
+    "/admin/audit-log",
+    "/admin/pembayaran",
+    "/admin/paket",
+    "/admin/pengaturan",
+  ];
+  if (
+    session.role === "mitra_admin" &&
+    superAdminOnlyPaths.some((p) => pathname.startsWith(p))
+  ) {
+    const redirectUrl = request.nextUrl.clone();
+    redirectUrl.pathname = "/admin";
     return NextResponse.redirect(redirectUrl);
   }
 

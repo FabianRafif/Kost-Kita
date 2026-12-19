@@ -59,6 +59,14 @@ export function KostCard({
           )}
         </Link>
 
+        {property.is_demo && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex items-center justify-center bg-amber-500/95 px-3 py-1.5 shadow-sm backdrop-blur-xs">
+            <span className="text-[11px] font-extrabold tracking-wide text-slate-950">
+              Hanya Contoh,Tidak Untuk di pesan
+            </span>
+          </div>
+        )}
+
         {/* Top Badges (Reference style frosted pills) */}
         <div className="absolute top-3 left-3 flex items-center gap-1.5">
           <span

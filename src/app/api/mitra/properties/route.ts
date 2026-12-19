@@ -81,8 +81,8 @@ export async function POST(req: Request) {
       await conn.execute(
         `INSERT INTO properties (
           id, owner_id, title, slug, kost_type, category_tags, description, rules,
-          address, district, city, province, latitude, longitude, video_url, payment_scheme, is_published, is_verified
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+          address, district, city, province, latitude, longitude, video_url, payment_scheme, is_published, is_verified, is_demo
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0)`,
         [
           propId,
           ctx.owner!.id,

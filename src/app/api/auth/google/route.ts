@@ -21,12 +21,13 @@ export async function GET(req: Request) {
   const { searchParams, origin } = new URL(req.url);
   const nextPath = sanitizeNext(searchParams.get("next"));
   const fromApp = searchParams.get("app") === "1";
+  const mode = searchParams.get("mode") === "register" ? "register" : "login";
   const signupRole =
     searchParams.get("role") === "mitra" || nextPath.startsWith("/mitra")
       ? "mitra"
       : "public";
 
-  const state = await new SignJWT({ next: nextPath, app: fromApp, signupRole })
+  const state = await new SignJWT({ next: nextPath, app: fromApp, signupRole, mode })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime("5m")

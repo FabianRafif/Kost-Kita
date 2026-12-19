@@ -12,10 +12,12 @@ import type {
 async function fetchPublishedMarketplacePropertiesRaw(): Promise<Property[]> {
   try {
     await ensurePropertyFeatureColumns();
-    const props = await query<Property>(
-      `SELECT p.*
+    const props = await query<Property & { owner_email?: string | null }>(
+      `SELECT p.*, pr.email AS owner_email
        FROM properties p
        JOIN subscriptions s ON s.owner_id = p.owner_id
+       JOIN owners o ON o.id = p.owner_id
+       JOIN profiles pr ON pr.id = o.user_id
        WHERE p.deleted_at IS NULL
          AND p.is_published = 1
          AND s.subscription_status = 'active'
@@ -51,6 +53,7 @@ async function fetchPublishedMarketplacePropertiesRaw(): Promise<Property[]> {
           : p.category_tags ?? [],
       is_published: Boolean(p.is_published),
       is_verified: true,
+      is_demo: Boolean(p.is_demo || p.owner_email?.endsWith("@kostkita.demo") || p.slug?.endsWith("-demo")),
       video_url: p.video_url ?? null,
       property_images: images.filter((img) => img.property_id === p.id),
       property_facilities: propFacs
@@ -96,8 +99,12 @@ const fetchPropertyDetailBySlugRaw = async (slug: string): Promise<{
   rooms: Room[];
 }> => {
   await ensurePropertyFeatureColumns();
-  const prop = await queryOne<Property>(
-    "SELECT * FROM properties WHERE slug = ? AND deleted_at IS NULL LIMIT 1",
+  const prop = await queryOne<Property & { owner_email?: string | null }>(
+    `SELECT p.*, pr.email AS owner_email
+     FROM properties p
+     JOIN owners o ON o.id = p.owner_id
+     JOIN profiles pr ON pr.id = o.user_id
+     WHERE p.slug = ? AND p.deleted_at IS NULL LIMIT 1`,
     [slug]
   );
   if (!prop) return { property: null, brand: null, rooms: [] };
@@ -147,6 +154,7 @@ const fetchPropertyDetailBySlugRaw = async (slug: string): Promise<{
           : prop.category_tags ?? [],
       is_published: Boolean(prop.is_published),
       is_verified: Boolean(activeSub),
+      is_demo: Boolean(prop.is_demo || prop.owner_email?.endsWith("@kostkita.demo") || prop.slug?.endsWith("-demo")),
       video_url: prop.video_url ?? null,
       property_images: images,
       property_facilities: propFacs.map((f) => ({ facilities: f })),

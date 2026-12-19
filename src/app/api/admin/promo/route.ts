@@ -11,7 +11,7 @@ import {
   type AdBannerItem,
   type PromoConfig,
   type RunningTextConfig,
-} from "@/app/api/marketplace/promo/route";
+} from "@/lib/promo-defaults";
 
 export async function GET() {
   const ctx = await getCurrentUserContext();

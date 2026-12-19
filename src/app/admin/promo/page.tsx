@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Megaphone, MessageCircle, Bell, Radio, Eye, EyeOff, Plus, Pencil, Trash2, ImageIcon } from "lucide-react";
 import { buildWhatsAppUrl } from "@/lib/utils";
-import type { AdBannerItem, PromoConfig, RunningTextConfig } from "@/app/api/marketplace/promo/route";
+import type { AdBannerItem, PromoConfig, RunningTextConfig } from "@/lib/promo-defaults";
 import { Button } from "@/components/ui/button";
 import { Card, Badge } from "@/components/ui/badge";
 import { Input, Textarea } from "@/components/ui/input";

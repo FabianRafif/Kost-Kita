@@ -25,7 +25,7 @@ import {
 import { cn } from "@/lib/utils";
 import { clearOptimisticFavorite, recordOptimisticFavorite } from "@/lib/favorites-sync";
 import type { Facility, Property } from "@/types/database";
-import type { AdBannerItem, PromoConfig, RunningTextConfig } from "@/app/api/marketplace/promo/route";
+import type { AdBannerItem, PromoConfig, RunningTextConfig } from "@/lib/promo-defaults";
 import { KostCard } from "./kost-card";
 import { PromoAdCarousel } from "./promo-ad-carousel";
 import { BrandLogo } from "@/components/ui/brand-logo";

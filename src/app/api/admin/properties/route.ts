@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
-import { getCurrentUserContext } from "@/lib/auth/session";
+import { getCurrentUserContext, isAdminRole } from "@/lib/auth/session";
 import { ensurePropertyFeatureColumns, execute, query } from "@/lib/db/mysql";
 
 export async function GET() {
   const ctx = await getCurrentUserContext();
-  if (!ctx || ctx.role !== "super_admin") {
+  if (!ctx || !isAdminRole(ctx.role)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -23,13 +23,14 @@ export async function GET() {
     available_rooms: number;
     is_published: number;
     is_verified: number;
+    is_demo: number;
     view_count: number;
     created_at: string;
     business_name: string;
     owner_email: string;
   }>(
     `SELECT p.id, p.title, p.slug, p.kost_type, p.city, p.district, p.min_price,
-            p.total_rooms, p.available_rooms, p.is_published, p.is_verified, p.view_count, p.created_at,
+            p.total_rooms, p.available_rooms, p.is_published, p.is_verified, p.is_demo, p.view_count, p.created_at,
             o.business_name, pr.email AS owner_email
      FROM properties p
      JOIN owners o ON o.id = p.owner_id
@@ -43,22 +44,24 @@ export async function GET() {
       ...p,
       is_published: Boolean(p.is_published),
       is_verified: Boolean(p.is_verified),
+      is_demo: Boolean(p.is_demo || p.owner_email?.endsWith("@kostkita.demo") || p.slug?.endsWith("-demo")),
     })),
   });
 }
 
 export async function PATCH(req: Request) {
   const ctx = await getCurrentUserContext();
-  if (!ctx || ctx.role !== "super_admin") {
+  if (!ctx || !isAdminRole(ctx.role)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
   await ensurePropertyFeatureColumns();
   const body = await req.json();
-  const { id, is_published, is_verified } = body as {
+  const { id, is_published, is_verified, is_demo } = body as {
     id?: string;
     is_published?: boolean;
     is_verified?: boolean;
+    is_demo?: boolean;
   };
   if (!id) {
     return NextResponse.json({ error: "ID properti wajib diisi" }, { status: 400 });
@@ -73,6 +76,12 @@ export async function PATCH(req: Request) {
   if (typeof is_verified === "boolean") {
     await execute("UPDATE properties SET is_verified = ? WHERE id = ?", [
       is_verified ? 1 : 0,
+      id,
+    ]);
+  }
+  if (typeof is_demo === "boolean") {
+    await execute("UPDATE properties SET is_demo = ? WHERE id = ?", [
+      is_demo ? 1 : 0,
       id,
     ]);
   }

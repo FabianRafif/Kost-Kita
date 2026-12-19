@@ -682,6 +682,14 @@ export function PropertyDetailClient({
             </>
           )}
 
+          {property.is_demo && (
+            <div className="pointer-events-none absolute top-16 left-4 z-10 rounded-full bg-amber-500 px-3.5 py-1.5 shadow-md ring-2 ring-white/80">
+              <span className="text-xs font-extrabold text-slate-950">
+                Hanya Contoh,Tidak Untuk di pesan
+              </span>
+            </div>
+          )}
+
           {property.video_url && (
             <button
               type="button"

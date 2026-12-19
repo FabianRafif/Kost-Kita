@@ -11,11 +11,15 @@ import {
   BarChart3,
 } from "lucide-react";
 import { query, queryOne } from "@/lib/db/mysql";
+import { requireRole } from "@/lib/auth/session";
 import { formatDateID, formatRupiah } from "@/lib/utils";
 import { Card, Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
 export default async function AdminDashboardPage() {
+  const ctx = await requireRole(["super_admin", "mitra_admin"]);
+  const isMitraAdmin = ctx.role === "mitra_admin";
+
   const [
     userRow,
     ownerRow,
@@ -120,6 +124,68 @@ export default async function AdminDashboardPage() {
     .filter((p) => new Date(p.created_at).getFullYear() === now.getFullYear())
     .reduce((sum, p) => sum + Number(p.amount), 0);
 
+  if (isMitraAdmin) {
+    return (
+      <div className="space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold text-zinc-900">Panel Admin Fasilitator Mitra</h1>
+            <p className="text-sm text-zinc-500">
+              Bantu mitra menginput foto kos, mencatat fasilitas, alamat lengkap, dan mengelola data kamar.
+            </p>
+          </div>
+          <Link href="/admin/fasilitasi">
+            <Button size="sm">Buka Fasilitasi Mitra</Button>
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <Card className="p-5">
+            <div className="flex items-center justify-between text-zinc-500">
+              <span className="text-xs font-medium">Total Mitra Terdaftar</span>
+              <Users className="h-4 w-4" />
+            </div>
+            <p className="mt-2 text-2xl font-bold text-zinc-900">{Number(ownerRow?.total ?? 0)}</p>
+            <p className="mt-1 text-xs text-zinc-500">Pemilik kos aktif di platform</p>
+          </Card>
+
+          <Card className="p-5">
+            <div className="flex items-center justify-between text-zinc-500">
+              <span className="text-xs font-medium">Total Properti Kos</span>
+              <Building2 className="h-4 w-4" />
+            </div>
+            <p className="mt-2 text-2xl font-bold text-zinc-900">{Number(propRow?.total ?? 0)}</p>
+            <p className="mt-1 text-xs text-zinc-500">Siap dibantu &amp; dikelola</p>
+          </Card>
+
+          <Card className="p-5">
+            <div className="flex items-center justify-between text-zinc-500">
+              <span className="text-xs font-medium">Total Kamar</span>
+              <DoorOpen className="h-4 w-4" />
+            </div>
+            <p className="mt-2 text-2xl font-bold text-zinc-900">{Number(roomRow?.total ?? 0)}</p>
+            <p className="mt-1 text-xs text-zinc-500">Kamar terdaftar seluruh mitra</p>
+          </Card>
+        </div>
+
+        <Card className="p-5 space-y-3">
+          <h2 className="text-sm font-bold text-zinc-900">Akses Cepat Fasilitator</h2>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/admin/fasilitasi">
+              <Button size="sm">Input Gambar, Fasilitas &amp; Alamat Mitra</Button>
+            </Link>
+            <Link href="/admin/mitra">
+              <Button size="sm" variant="outline">Lihat Daftar Mitra</Button>
+            </Link>
+            <Link href="/admin/properti">
+              <Button size="sm" variant="outline">Lihat Properti Mitra</Button>
+            </Link>
+          </div>
+        </Card>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -217,7 +283,69 @@ export default async function AdminDashboardPage() {
           <div className="flex items-end justify-between gap-2 h-36 pt-4">
             {revenueSeries.map((pt) => {
               const pct = Math.max(8, Math.round((pt.value / maxRev) * 100));
-              return (
+              if (isMitraAdmin) {
+    return (
+      <div className="space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold text-zinc-900">Panel Admin Fasilitator Mitra</h1>
+            <p className="text-sm text-zinc-500">
+              Bantu mitra menginput foto kos, mencatat fasilitas, alamat lengkap, dan mengelola data kamar.
+            </p>
+          </div>
+          <Link href="/admin/fasilitasi">
+            <Button size="sm">Buka Fasilitasi Mitra</Button>
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <Card className="p-5">
+            <div className="flex items-center justify-between text-zinc-500">
+              <span className="text-xs font-medium">Total Mitra Terdaftar</span>
+              <Users className="h-4 w-4" />
+            </div>
+            <p className="mt-2 text-2xl font-bold text-zinc-900">{Number(ownerRow?.total ?? 0)}</p>
+            <p className="mt-1 text-xs text-zinc-500">Pemilik kos aktif di platform</p>
+          </Card>
+
+          <Card className="p-5">
+            <div className="flex items-center justify-between text-zinc-500">
+              <span className="text-xs font-medium">Total Properti Kos</span>
+              <Building2 className="h-4 w-4" />
+            </div>
+            <p className="mt-2 text-2xl font-bold text-zinc-900">{Number(propRow?.total ?? 0)}</p>
+            <p className="mt-1 text-xs text-zinc-500">Siap dibantu &amp; dikelola</p>
+          </Card>
+
+          <Card className="p-5">
+            <div className="flex items-center justify-between text-zinc-500">
+              <span className="text-xs font-medium">Total Kamar</span>
+              <DoorOpen className="h-4 w-4" />
+            </div>
+            <p className="mt-2 text-2xl font-bold text-zinc-900">{Number(roomRow?.total ?? 0)}</p>
+            <p className="mt-1 text-xs text-zinc-500">Kamar terdaftar seluruh mitra</p>
+          </Card>
+        </div>
+
+        <Card className="p-5 space-y-3">
+          <h2 className="text-sm font-bold text-zinc-900">Akses Cepat Fasilitator</h2>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/admin/fasilitasi">
+              <Button size="sm">Input Gambar, Fasilitas &amp; Alamat Mitra</Button>
+            </Link>
+            <Link href="/admin/mitra">
+              <Button size="sm" variant="outline">Lihat Daftar Mitra</Button>
+            </Link>
+            <Link href="/admin/properti">
+              <Button size="sm" variant="outline">Lihat Properti Mitra</Button>
+            </Link>
+          </div>
+        </Card>
+      </div>
+    );
+  }
+
+  return (
                 <div key={pt.label} className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end">
                   <span className="text-[10px] font-semibold text-zinc-500">
                     {pt.value > 0 ? `${Math.round(pt.value / 1000)}rb` : "0"}
@@ -245,7 +373,69 @@ export default async function AdminDashboardPage() {
           <div className="flex items-end justify-between gap-2 h-36 pt-4">
             {mitraSeries.map((pt) => {
               const pct = Math.max(8, Math.round((pt.value / maxMitra) * 100));
-              return (
+              if (isMitraAdmin) {
+    return (
+      <div className="space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold text-zinc-900">Panel Admin Fasilitator Mitra</h1>
+            <p className="text-sm text-zinc-500">
+              Bantu mitra menginput foto kos, mencatat fasilitas, alamat lengkap, dan mengelola data kamar.
+            </p>
+          </div>
+          <Link href="/admin/fasilitasi">
+            <Button size="sm">Buka Fasilitasi Mitra</Button>
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <Card className="p-5">
+            <div className="flex items-center justify-between text-zinc-500">
+              <span className="text-xs font-medium">Total Mitra Terdaftar</span>
+              <Users className="h-4 w-4" />
+            </div>
+            <p className="mt-2 text-2xl font-bold text-zinc-900">{Number(ownerRow?.total ?? 0)}</p>
+            <p className="mt-1 text-xs text-zinc-500">Pemilik kos aktif di platform</p>
+          </Card>
+
+          <Card className="p-5">
+            <div className="flex items-center justify-between text-zinc-500">
+              <span className="text-xs font-medium">Total Properti Kos</span>
+              <Building2 className="h-4 w-4" />
+            </div>
+            <p className="mt-2 text-2xl font-bold text-zinc-900">{Number(propRow?.total ?? 0)}</p>
+            <p className="mt-1 text-xs text-zinc-500">Siap dibantu &amp; dikelola</p>
+          </Card>
+
+          <Card className="p-5">
+            <div className="flex items-center justify-between text-zinc-500">
+              <span className="text-xs font-medium">Total Kamar</span>
+              <DoorOpen className="h-4 w-4" />
+            </div>
+            <p className="mt-2 text-2xl font-bold text-zinc-900">{Number(roomRow?.total ?? 0)}</p>
+            <p className="mt-1 text-xs text-zinc-500">Kamar terdaftar seluruh mitra</p>
+          </Card>
+        </div>
+
+        <Card className="p-5 space-y-3">
+          <h2 className="text-sm font-bold text-zinc-900">Akses Cepat Fasilitator</h2>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/admin/fasilitasi">
+              <Button size="sm">Input Gambar, Fasilitas &amp; Alamat Mitra</Button>
+            </Link>
+            <Link href="/admin/mitra">
+              <Button size="sm" variant="outline">Lihat Daftar Mitra</Button>
+            </Link>
+            <Link href="/admin/properti">
+              <Button size="sm" variant="outline">Lihat Properti Mitra</Button>
+            </Link>
+          </div>
+        </Card>
+      </div>
+    );
+  }
+
+  return (
                 <div key={pt.label} className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end">
                   <span className="text-[10px] font-semibold text-zinc-500">{pt.value}</span>
                   <div
@@ -276,7 +466,69 @@ export default async function AdminDashboardPage() {
             ) : (
               topCities.map((c) => {
                 const widthPct = Math.max(10, Math.round((Number(c.total_views) / maxCityViews) * 100));
-                return (
+                if (isMitraAdmin) {
+    return (
+      <div className="space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold text-zinc-900">Panel Admin Fasilitator Mitra</h1>
+            <p className="text-sm text-zinc-500">
+              Bantu mitra menginput foto kos, mencatat fasilitas, alamat lengkap, dan mengelola data kamar.
+            </p>
+          </div>
+          <Link href="/admin/fasilitasi">
+            <Button size="sm">Buka Fasilitasi Mitra</Button>
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <Card className="p-5">
+            <div className="flex items-center justify-between text-zinc-500">
+              <span className="text-xs font-medium">Total Mitra Terdaftar</span>
+              <Users className="h-4 w-4" />
+            </div>
+            <p className="mt-2 text-2xl font-bold text-zinc-900">{Number(ownerRow?.total ?? 0)}</p>
+            <p className="mt-1 text-xs text-zinc-500">Pemilik kos aktif di platform</p>
+          </Card>
+
+          <Card className="p-5">
+            <div className="flex items-center justify-between text-zinc-500">
+              <span className="text-xs font-medium">Total Properti Kos</span>
+              <Building2 className="h-4 w-4" />
+            </div>
+            <p className="mt-2 text-2xl font-bold text-zinc-900">{Number(propRow?.total ?? 0)}</p>
+            <p className="mt-1 text-xs text-zinc-500">Siap dibantu &amp; dikelola</p>
+          </Card>
+
+          <Card className="p-5">
+            <div className="flex items-center justify-between text-zinc-500">
+              <span className="text-xs font-medium">Total Kamar</span>
+              <DoorOpen className="h-4 w-4" />
+            </div>
+            <p className="mt-2 text-2xl font-bold text-zinc-900">{Number(roomRow?.total ?? 0)}</p>
+            <p className="mt-1 text-xs text-zinc-500">Kamar terdaftar seluruh mitra</p>
+          </Card>
+        </div>
+
+        <Card className="p-5 space-y-3">
+          <h2 className="text-sm font-bold text-zinc-900">Akses Cepat Fasilitator</h2>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/admin/fasilitasi">
+              <Button size="sm">Input Gambar, Fasilitas &amp; Alamat Mitra</Button>
+            </Link>
+            <Link href="/admin/mitra">
+              <Button size="sm" variant="outline">Lihat Daftar Mitra</Button>
+            </Link>
+            <Link href="/admin/properti">
+              <Button size="sm" variant="outline">Lihat Properti Mitra</Button>
+            </Link>
+          </div>
+        </Card>
+      </div>
+    );
+  }
+
+  return (
                   <div key={c.city} className="space-y-1">
                     <div className="flex items-center justify-between text-xs">
                       <span className="font-semibold text-zinc-800">{c.city}</span>

@@ -92,7 +92,11 @@ export function MarketplaceNav({
   const userRole = propIsLoggedIn !== undefined ? propUserRole : clientAuth.userRole;
 
   const dashboardHref =
-    userRole === "super_admin" ? "/admin" : userRole === "mitra" ? "/mitra" : "/register";
+    userRole === "super_admin" || userRole === "mitra_admin"
+      ? "/admin"
+      : userRole === "mitra"
+      ? "/mitra"
+      : "/register";
 
   const mobileNavItems = [
     { href: "/", label: "Beranda", icon: Home },
@@ -161,6 +165,8 @@ export function MarketplaceNav({
             >
               {userRole === "super_admin"
                 ? "Dashboard Admin"
+                : userRole === "mitra_admin"
+                ? "Panel Fasilitator"
                 : userRole === "mitra"
                 ? "Dashboard Mitra"
                 : "Daftarkan Kos"}

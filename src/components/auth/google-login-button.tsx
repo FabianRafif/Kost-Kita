@@ -6,21 +6,31 @@ interface GoogleLoginButtonProps {
   nextUrl?: string | null;
   label?: string;
   role?: "public" | "mitra";
+  mode?: "login" | "register";
 }
 
 export function GoogleLoginButton({
   nextUrl,
   label = "Masuk dengan Google",
   role = "public",
+  mode = "login",
 }: GoogleLoginButtonProps) {
   const handleGoogleLogin = () => {
     const defaultNext = role === "mitra" ? "/mitra" : "/";
     const targetNext = nextUrl && nextUrl.startsWith("/") ? nextUrl : defaultNext;
     const androidAuth = (
       window as unknown as {
-        AndroidAuth?: { openGoogleLogin: (next: string) => void };
+        AndroidAuth?: {
+          openGoogleLogin: (next: string) => void;
+          openGoogleAuth?: (next: string, mode: string, role: string) => void;
+        };
       }
     ).AndroidAuth;
+
+    if (androidAuth?.openGoogleAuth) {
+      androidAuth.openGoogleAuth(targetNext, mode, role);
+      return;
+    }
 
     if (androidAuth?.openGoogleLogin) {
       androidAuth.openGoogleLogin(targetNext);
@@ -28,7 +38,8 @@ export function GoogleLoginButton({
     }
 
     const roleQuery = role === "mitra" ? "&role=mitra" : "";
-    window.location.href = `/api/auth/google?next=${encodeURIComponent(targetNext)}${roleQuery}`;
+    const modeQuery = mode === "register" ? "&mode=register" : "&mode=login";
+    window.location.href = `/api/auth/google?next=${encodeURIComponent(targetNext)}${roleQuery}${modeQuery}`;
   };
 
   return (

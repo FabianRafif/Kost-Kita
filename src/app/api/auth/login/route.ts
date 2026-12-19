@@ -32,7 +32,10 @@ export async function POST(req: Request) {
     );
 
     if (!user) {
-      return NextResponse.json({ error: "Email atau password salah." }, { status: 401 });
+      return NextResponse.json(
+        { error: "Email belum terdaftar. Silakan register terlebih dahulu sebelum masuk." },
+        { status: 401 }
+      );
     }
 
     const valid = await bcrypt.compare(parsed.data.password, user.password_hash);

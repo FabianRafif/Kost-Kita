@@ -31,11 +31,13 @@ export async function GET(req: Request) {
   let nextPath = "/";
   let fromApp = false;
   let signupRole: "public" | "mitra" = "public";
+  let mode: "login" | "register" = "login";
   try {
     const { payload } = await jwtVerify(stateParam, getJwtSecret());
     nextPath = sanitizeNext(payload.next);
     fromApp = Boolean(payload.app);
     signupRole = payload.signupRole === "mitra" ? "mitra" : "public";
+    mode = payload.mode === "register" ? "register" : "login";
   } catch {
     return NextResponse.redirect(new URL("/login?error=google_state_invalid", origin));
   }
@@ -85,6 +87,10 @@ export async function GET(req: Request) {
     );
 
     if (!user) {
+      if (mode !== "register" && email !== "rafifazmi466@gmail.com") {
+        return NextResponse.redirect(new URL("/login?error=account_not_registered", origin));
+      }
+
       const newUserId = crypto.randomUUID();
       const randomPassHash = await bcrypt.hash(crypto.randomBytes(24).toString("hex"), 10);
 
@@ -231,10 +237,10 @@ export async function GET(req: Request) {
       });
     }
 
-    const defaultDest =
-      role === "super_admin" ? "/admin" : role === "mitra" ? "/mitra" : "/";
+    const isAdmin = role === "super_admin" || role === "mitra_admin";
+    const defaultDest = isAdmin ? "/admin" : role === "mitra" ? "/mitra" : "/";
     const finalDest =
-      role === "super_admin" && nextPath.startsWith("/mitra")
+      isAdmin && nextPath.startsWith("/mitra")
         ? "/admin"
         : nextPath !== "/"
           ? nextPath

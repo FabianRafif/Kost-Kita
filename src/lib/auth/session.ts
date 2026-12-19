@@ -133,6 +133,10 @@ export async function requireRole(allowed: AppRole[]): Promise<UserContext> {
   return ctx;
 }
 
+export function isAdminRole(role: AppRole): boolean {
+  return role === "super_admin" || role === "mitra_admin";
+}
+
 export async function requireMitraOwner(): Promise<UserContext & { owner: Owner }> {
   const ctx = await requireRole(["mitra", "super_admin"]);
   if (!ctx.owner) {

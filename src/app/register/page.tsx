@@ -177,6 +177,7 @@ export default function RegisterPage() {
 
           <GoogleLoginButton
             role={role}
+            mode="register"
             label={role === "mitra" ? "Daftar Mitra dengan Google" : "Daftar dengan Google"}
           />
 

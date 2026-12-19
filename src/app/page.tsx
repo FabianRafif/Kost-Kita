@@ -11,7 +11,7 @@ import {
   DEFAULT_PROMO,
   DEFAULT_RUNNING_TEXT,
   type AdBannerItem,
-} from "@/app/api/marketplace/promo/route";
+} from "@/lib/promo-defaults";
 
 export const dynamic = "force-dynamic";
 

@@ -18,7 +18,13 @@ function LoginForm() {
   const { toast } = useToast();
 
   React.useEffect(() => {
-    if (googleError) {
+    if (googleError === "account_not_registered") {
+      toast({
+        title: "Akun belum terdaftar",
+        description: "Email ini belum terdaftar. Silakan daftar (Register) terlebih dahulu sebelum masuk.",
+        type: "error",
+      });
+    } else if (googleError) {
       toast({
         title: "Login Google gagal",
         description: "Silakan coba lagi atau masuk dengan email.",
@@ -55,7 +61,7 @@ function LoginForm() {
 
       if (nextUrl) {
         router.push(nextUrl);
-      } else if (data.role === "super_admin") {
+      } else if (data.role === "super_admin" || data.role === "mitra_admin") {
         router.push("/admin");
       } else if (data.role === "mitra") {
         router.push("/mitra");
@@ -123,7 +129,7 @@ function LoginForm() {
             <div className="h-px flex-1 bg-zinc-200" />
           </div>
 
-          <GoogleLoginButton nextUrl={nextUrl} />
+          <GoogleLoginButton nextUrl={nextUrl} mode="login" />
 
           <p className="mt-6 text-center text-sm text-zinc-600">
             Belum punya akun?{" "}

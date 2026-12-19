@@ -7,14 +7,20 @@ export default async function AdminLayout({
 }: {
   children: React.ReactNode;
 }) {
-  await requireRole(["super_admin"]);
+  const ctx = await requireRole(["super_admin", "mitra_admin"]);
 
-  const pendingRow = await queryOne<{ total: number }>(
-    "SELECT COUNT(*) AS total FROM payments WHERE status = 'waiting_verification'"
-  );
+  const pendingRow =
+    ctx.role === "super_admin"
+      ? await queryOne<{ total: number }>(
+          "SELECT COUNT(*) AS total FROM payments WHERE status = 'waiting_verification'"
+        )
+      : null;
 
   return (
-    <AdminShell pendingPaymentsCount={Number(pendingRow?.total ?? 0)}>
+    <AdminShell
+      pendingPaymentsCount={Number(pendingRow?.total ?? 0)}
+      userRole={ctx.role}
+    >
       {children}
     </AdminShell>
   );
