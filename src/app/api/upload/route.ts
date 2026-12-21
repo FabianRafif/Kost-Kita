@@ -4,7 +4,7 @@ import crypto from "crypto";
 import path from "path";
 import { getCurrentUserContext } from "@/lib/auth/session";
 
-const ALLOWED_BUCKETS = ["kost-media", "brand-assets", "payment-proofs", "platform-assets"] as const;
+const ALLOWED_BUCKETS = ["kost-media", "brand-assets", "payment-proofs", "platform-assets", "ktp-private"] as const;
 const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const ALLOWED_VIDEO_TYPES = ["video/mp4", "video/webm", "video/quicktime"];
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -75,12 +75,12 @@ export async function POST(req: Request) {
     const apiSecret = process.env.CLOUDINARY_API_SECRET?.trim();
 
     if (cloudName && apiKey && apiSecret) {
-      const isPrivateProof = bucket === "payment-proofs";
+      const isPrivateAsset = bucket === "payment-proofs" || bucket === "ktp-private";
       const folder = folderPrefix
         ? `kostkita/${bucket}/${folderPrefix}`
         : `kostkita/${bucket}`;
       const timestamp = Math.floor(Date.now() / 1000);
-      const signaturePayload = isPrivateProof
+      const signaturePayload = isPrivateAsset
         ? `folder=${folder}&timestamp=${timestamp}&type=authenticated${apiSecret}`
         : `folder=${folder}&timestamp=${timestamp}${apiSecret}`;
       const signature = crypto
@@ -93,7 +93,7 @@ export async function POST(req: Request) {
       cloudForm.append("api_key", apiKey);
       cloudForm.append("timestamp", String(timestamp));
       cloudForm.append("folder", folder);
-      if (isPrivateProof) {
+      if (isPrivateAsset) {
         cloudForm.append("type", "authenticated");
       }
       cloudForm.append("signature", signature);
@@ -121,12 +121,13 @@ export async function POST(req: Request) {
         );
       }
 
-      if (isPrivateProof) {
-        const proofFormat = cloudJson.format || ext;
-        const proofStoragePath = `cld:${cloudJson.public_id}.${proofFormat}`;
+      if (isPrivateAsset) {
+        const assetFormat = cloudJson.format || ext;
+        const assetStoragePath = `cld:${cloudJson.public_id}.${assetFormat}`;
+        const proxyEndpoint = bucket === "ktp-private" ? "/api/files/ktp" : "/api/files/payment-proof";
         return NextResponse.json({
-          storage_path: proofStoragePath,
-          image_url: `/api/files/payment-proof?path=${encodeURIComponent(proofStoragePath)}`,
+          storage_path: assetStoragePath,
+          image_url: `${proxyEndpoint}?path=${encodeURIComponent(assetStoragePath)}`,
           file_size_bytes: cloudJson.bytes ?? file.size,
         });
       }
@@ -138,16 +139,17 @@ export async function POST(req: Request) {
       });
     }
 
-    if (bucket === "payment-proofs") {
+    if (bucket === "payment-proofs" || bucket === "ktp-private") {
       // Fallback: local private storage when Cloudinary is not configured
-      const targetDir = path.join(process.cwd(), "storage", "payment-proofs", folderPrefix);
+      const targetDir = path.join(process.cwd(), "storage", bucket, folderPrefix);
       await mkdir(targetDir, { recursive: true });
       await writeFile(path.join(targetDir, fileName), buffer);
 
-      const proofStoragePath = path.posix.join(folderPrefix, fileName);
+      const privateStoragePath = path.posix.join(folderPrefix, fileName);
+      const proxyEndpoint = bucket === "ktp-private" ? "/api/files/ktp" : "/api/files/payment-proof";
       return NextResponse.json({
-        storage_path: proofStoragePath,
-        image_url: `/api/files/payment-proof?path=${encodeURIComponent(proofStoragePath)}`,
+        storage_path: privateStoragePath,
+        image_url: `${proxyEndpoint}?path=${encodeURIComponent(privateStoragePath)}`,
         file_size_bytes: file.size,
       });
     }

@@ -461,13 +461,13 @@ export default function MitraPenghuniPage() {
 
           {ownerId && (
             <ImageUploader
-              bucket="brand-assets"
+              bucket="ktp-private"
               folderPrefix={`${ownerId}/ktp`}
               images={ktpImages}
               onChange={setKtpImages}
               multiple={false}
               label="Foto KTP (Opsional)"
-              helperText="Tersimpan aman untuk arsip kontrak kamar."
+              helperText="Tersimpan privat & hanya bisa dilihat pemilik kos. Otomatis terhapus saat penghuni keluar."
             />
           )}
 

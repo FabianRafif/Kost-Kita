@@ -14,7 +14,7 @@ export interface UploadedImageItem {
 }
 
 interface ImageUploaderProps {
-  bucket: "kost-media" | "brand-assets" | "payment-proofs" | "platform-assets";
+  bucket: "kost-media" | "brand-assets" | "payment-proofs" | "platform-assets" | "ktp-private";
   folderPrefix: string;
   images: UploadedImageItem[];
   onChange: (next: UploadedImageItem[]) => void;

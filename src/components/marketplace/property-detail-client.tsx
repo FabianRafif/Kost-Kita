@@ -1388,13 +1388,13 @@ export function PropertyDetailClient({
 
           {userId ? (
             <ImageUploader
-              bucket="kost-media"
+              bucket="ktp-private"
               folderPrefix={`ktp-bookings/${userId}`}
               images={bookingKtpImages}
               onChange={setBookingKtpImages}
               multiple={false}
               label="Foto KTP / Identitas Jaminan"
-              helperText="Dikirim aman ke pemilik kos sebagai jaminan. Otomatis terhapus saat kamu keluar dari kos."
+              helperText="Tersimpan privat & hanya bisa dilihat pemilik kos. Otomatis terhapus saat kamu keluar."
             />
           ) : (
             <div className="rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
