@@ -1,12 +1,14 @@
 import { NextResponse } from "next/server";
 import crypto from "crypto";
 import { getCurrentUserContext } from "@/lib/auth/session";
-import { execute, query, queryOne, withTransaction } from "@/lib/db/mysql";
+import { ensureBookingKtpColumn, execute, query, queryOne, withTransaction } from "@/lib/db/mysql";
 import { emitRealtimeEvent } from "@/lib/realtime/events";
+import { deleteUploadedFileIfOwned } from "@/lib/storage-cleanup";
 
 export async function GET() {
   const ctx = await getCurrentUserContext();
   if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  await ensureBookingKtpColumn();
 
   if (ctx.owner) {
     const bookings = await query(
@@ -48,6 +50,7 @@ export async function POST(req: Request) {
     const durationType = body.duration_type === "tahunan" ? "tahunan" : "bulanan";
     const durationCount = Math.max(1, Math.min(24, Number(body.duration_count ?? 1)));
     const notes = String(body.notes ?? "").trim();
+    const ktpImageUrl = body.ktp_image_url ? String(body.ktp_image_url).trim() : null;
 
     if (!propertyId || !roomId || !applicantName || !applicantWhatsapp || !startDate) {
       return NextResponse.json(
@@ -85,10 +88,11 @@ export async function POST(req: Request) {
       );
     }
 
+    await ensureBookingKtpColumn();
     const id = crypto.randomUUID();
     await execute(
-      `INSERT INTO room_bookings (id, property_id, room_id, owner_id, user_id, applicant_name, applicant_whatsapp, start_date, duration_type, duration_count, notes, status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
+      `INSERT INTO room_bookings (id, property_id, room_id, owner_id, user_id, applicant_name, applicant_whatsapp, start_date, duration_type, duration_count, notes, ktp_image_url, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
       [
         id,
         propertyId,
@@ -101,6 +105,7 @@ export async function POST(req: Request) {
         durationType,
         durationCount,
         notes,
+        ktpImageUrl,
       ]
     );
 
@@ -128,6 +133,7 @@ export async function POST(req: Request) {
       ]
     );
     emitRealtimeEvent("notifications", { ownerId: room.owner_id });
+    emitRealtimeEvent("rooms", { ownerId: room.owner_id });
 
     return NextResponse.json({ ok: true, id }, { status: 201 });
   } catch (err) {
@@ -139,6 +145,7 @@ export async function POST(req: Request) {
 export async function PATCH(req: Request) {
   const ctx = await getCurrentUserContext();
   if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  await ensureBookingKtpColumn();
 
   const { id, status } = await req.json();
   if (!id || !["approved", "rejected", "cancelled"].includes(status)) {
@@ -146,10 +153,20 @@ export async function PATCH(req: Request) {
   }
 
   if (status === "cancelled") {
-    await execute("UPDATE room_bookings SET status = 'cancelled' WHERE id = ? AND user_id = ?", [
-      id,
-      ctx.userId,
-    ]);
+    const ownedBooking = await queryOne<{ id: string; owner_id: string; ktp_image_url: string | null }>(
+      "SELECT id, owner_id, ktp_image_url FROM room_bookings WHERE id = ? AND user_id = ? LIMIT 1",
+      [id, ctx.userId]
+    );
+    if (ownedBooking?.ktp_image_url) {
+      await deleteUploadedFileIfOwned(ownedBooking.ktp_image_url);
+    }
+    await execute(
+      "UPDATE room_bookings SET status = 'cancelled', ktp_image_url = NULL WHERE id = ? AND user_id = ?",
+      [id, ctx.userId]
+    );
+    if (ownedBooking?.owner_id) {
+      emitRealtimeEvent("rooms", { ownerId: ownedBooking.owner_id });
+    }
     return NextResponse.json({ ok: true });
   }
 
@@ -169,6 +186,7 @@ export async function PATCH(req: Request) {
     monthly_price: number;
     room_name: string;
     qr_token: string | null;
+    ktp_image_url: string | null;
   }>(
     `SELECT b.*, r.monthly_price, r.name AS room_name, r.qr_token
      FROM room_bookings b
@@ -182,6 +200,10 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: "Pengajuan sewa tidak ditemukan" }, { status: 404 });
   }
 
+  if (status === "rejected" && booking.ktp_image_url) {
+    await deleteUploadedFileIfOwned(booking.ktp_image_url);
+  }
+
   const qrToken = booking.qr_token || crypto.randomBytes(12).toString("hex");
   const startD = new Date(booking.start_date);
   const periodLabel = Number.isNaN(startD.getTime())
@@ -189,7 +211,12 @@ export async function PATCH(req: Request) {
     : startD.toLocaleDateString("id-ID", { month: "long", year: "numeric" });
 
   await withTransaction(async (conn) => {
-    await conn.execute("UPDATE room_bookings SET status = ? WHERE id = ?", [status, booking.id]);
+    await conn.execute(
+      status === "rejected"
+        ? "UPDATE room_bookings SET status = ?, ktp_image_url = NULL WHERE id = ?"
+        : "UPDATE room_bookings SET status = ? WHERE id = ?",
+      [status, booking.id]
+    );
 
     if (status === "approved") {
       if (!booking.qr_token) {
@@ -203,8 +230,8 @@ export async function PATCH(req: Request) {
         : dueD.toISOString().slice(0, 10);
 
       await conn.execute(
-        `INSERT INTO active_tenants (id, owner_id, property_id, room_id, tenant_name, tenant_whatsapp, check_in_date, next_due_date, monthly_rent, status)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')`,
+        `INSERT INTO active_tenants (id, owner_id, property_id, room_id, tenant_name, tenant_whatsapp, check_in_date, next_due_date, ktp_image_url, monthly_rent, status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')`,
         [
           crypto.randomUUID(),
           booking.owner_id,
@@ -214,6 +241,7 @@ export async function PATCH(req: Request) {
           booking.applicant_whatsapp,
           booking.start_date,
           nextDueDate,
+          booking.ktp_image_url ?? null,
           booking.monthly_price,
         ]
       );

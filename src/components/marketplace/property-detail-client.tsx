@@ -34,6 +34,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Modal } from "@/components/ui/modal";
 import { Input, Select, Textarea } from "@/components/ui/input";
+import { ImageUploader, type UploadedImageItem } from "@/components/ui/image-uploader";
 import { useToast } from "@/components/ui/toast";
 
 interface PropertyDetailClientProps {
@@ -180,6 +181,7 @@ export function PropertyDetailClient({
   const [bookingName, setBookingName] = React.useState(initialUserName);
   const [bookingWa, setBookingWa] = React.useState(initialUserPhone);
   const [bookingNotes, setBookingNotes] = React.useState("");
+  const [bookingKtpImages, setBookingKtpImages] = React.useState<UploadedImageItem[]>([]);
   const [submittingBooking, setSubmittingBooking] = React.useState(false);
 
   // Report Modal (Laporkan Kos)
@@ -297,6 +299,7 @@ export function PropertyDetailClient({
           duration_type: bookingDurationType,
           duration_count: Number(bookingDurationCount),
           notes: bookingNotes,
+          ktp_image_url: bookingKtpImages[0]?.image_url ?? null,
         }),
       });
       const data = await res.json();
@@ -306,6 +309,7 @@ export function PropertyDetailClient({
       }
       setBookingOpen(false);
       setBookingNotes("");
+      setBookingKtpImages([]);
       toast({
         title: "Pengajuan sewa terkirim!",
         description: "Pemilik kos akan meninjau pengajuanmu. Cek jadwal di halaman Profil.",
@@ -1381,6 +1385,28 @@ export function PropertyDetailClient({
             value={bookingNotes}
             onChange={(e) => setBookingNotes(e.target.value)}
           />
+
+          {userId ? (
+            <ImageUploader
+              bucket="kost-media"
+              folderPrefix={`ktp-bookings/${userId}`}
+              images={bookingKtpImages}
+              onChange={setBookingKtpImages}
+              multiple={false}
+              label="Foto KTP / Identitas Jaminan"
+              helperText="Dikirim aman ke pemilik kos sebagai jaminan. Otomatis terhapus saat kamu keluar dari kos."
+            />
+          ) : (
+            <div className="rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
+              <Link
+                href={`/login?next=${encodeURIComponent(`/kos/${property.slug}`)}`}
+                className="font-semibold text-[#0F5BFF] hover:underline"
+              >
+                Masuk ke akun
+              </Link>{" "}
+              jika ingin melampirkan Foto KTP sebagai jaminan pengajuan sewa.
+            </div>
+          )}
 
           <Button type="submit" className="w-full" isLoading={submittingBooking}>
             Kirim Pengajuan Sewa

@@ -1,12 +1,14 @@
 import { NextResponse } from "next/server";
 import crypto from "crypto";
 import { getCurrentUserContext } from "@/lib/auth/session";
-import { query, queryOne, withTransaction } from "@/lib/db/mysql";
+import { ensureBookingKtpColumn, query, queryOne, withTransaction } from "@/lib/db/mysql";
 import { emitRealtimeEvent } from "@/lib/realtime/events";
+import { deleteUploadedFileIfOwned } from "@/lib/storage-cleanup";
 
 export async function GET() {
   const ctx = await getCurrentUserContext();
   if (!ctx?.owner) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  await ensureBookingKtpColumn();
 
   const [tenants, rooms, bookings] = await Promise.all([
     query(
@@ -104,22 +106,58 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: "Parameter tidak valid" }, { status: 400 });
   }
 
-  const tenant = await queryOne<{ id: string; room_id: string }>(
-    "SELECT id, room_id FROM active_tenants WHERE id = ? AND owner_id = ? LIMIT 1",
+  const tenant = await queryOne<{
+    id: string;
+    room_id: string;
+    property_id: string;
+    ktp_image_url: string | null;
+  }>(
+    "SELECT id, room_id, property_id, ktp_image_url FROM active_tenants WHERE id = ? AND owner_id = ? LIMIT 1",
     [id, ctx.owner.id]
   );
   if (!tenant) {
     return NextResponse.json({ error: "Data penghuni tidak ditemukan" }, { status: 404 });
   }
 
+  if (status === "ended") {
+    await ensureBookingKtpColumn();
+    await deleteUploadedFileIfOwned(tenant.ktp_image_url);
+    const bookingKtps = await query<{ id: string; ktp_image_url: string | null }>(
+      "SELECT id, ktp_image_url FROM room_bookings WHERE room_id = ? AND owner_id = ? AND ktp_image_url IS NOT NULL",
+      [tenant.room_id, ctx.owner.id]
+    );
+    for (const bk of bookingKtps) {
+      await deleteUploadedFileIfOwned(bk.ktp_image_url);
+    }
+  }
+
   await withTransaction(async (conn) => {
-    await conn.execute("UPDATE active_tenants SET status = ? WHERE id = ?", [status, tenant.id]);
-    await conn.execute("UPDATE rooms SET is_available = ? WHERE id = ?", [
-      status === "ended" ? 1 : 0,
-      tenant.room_id,
+    if (status === "ended") {
+      await conn.execute(
+        "UPDATE active_tenants SET status = 'ended', ktp_image_url = NULL WHERE id = ?",
+        [tenant.id]
+      );
+      await conn.execute(
+        "UPDATE room_bookings SET ktp_image_url = NULL WHERE room_id = ? AND owner_id = ? AND ktp_image_url IS NOT NULL",
+        [tenant.room_id, ctx.owner!.id]
+      );
+      await conn.execute("UPDATE rooms SET is_available = 1 WHERE id = ?", [tenant.room_id]);
+    } else {
+      await conn.execute("UPDATE active_tenants SET status = 'active' WHERE id = ?", [tenant.id]);
+      await conn.execute("UPDATE rooms SET is_available = 0 WHERE id = ?", [tenant.room_id]);
+    }
+
+    const [availRows] = await conn.query<{ cnt: number }[]>(
+      "SELECT COUNT(*) AS cnt FROM rooms WHERE property_id = ? AND deleted_at IS NULL AND is_available = 1",
+      [tenant.property_id]
+    );
+    await conn.execute("UPDATE properties SET available_rooms = ? WHERE id = ?", [
+      Number(availRows[0]?.cnt ?? 0),
+      tenant.property_id,
     ]);
   });
 
   emitRealtimeEvent("rooms", { ownerId: ctx.owner.id });
+  emitRealtimeEvent("marketplace", { ownerId: ctx.owner.id });
   return NextResponse.json({ ok: true });
 }

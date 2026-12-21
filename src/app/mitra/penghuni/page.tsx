@@ -47,6 +47,7 @@ interface BookingRow {
   duration_type: "bulanan" | "tahunan";
   duration_count: number;
   notes: string | null;
+  ktp_image_url?: string | null;
   status: "pending" | "approved" | "rejected" | "cancelled";
 }
 
@@ -95,6 +96,20 @@ export default function MitraPenghuniPage() {
 
   React.useEffect(() => {
     void loadData();
+    const es = new EventSource("/api/realtime/stream");
+    es.onmessage = (e) => {
+      try {
+        const evt = JSON.parse(e.data);
+        if (evt.topic === "rooms" || evt.topic === "notifications") {
+          void loadData();
+        }
+      } catch {
+        // ignore
+      }
+    };
+    return () => {
+      es.close();
+    };
   }, [loadData]);
 
   const handleBookingAction = async (id: string, status: "approved" | "rejected") => {
@@ -240,6 +255,17 @@ export default function MitraPenghuniPage() {
                     </strong>
                   </p>
                   {b.notes && <p className="text-zinc-500">Catatan: {b.notes}</p>}
+                  {b.ktp_image_url && (
+                    <a
+                      href={b.ktp_image_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F5BFF] hover:underline pt-0.5"
+                    >
+                      <FileText className="h-3.5 w-3.5" />
+                      Lihat Foto KTP Jaminan
+                    </a>
+                  )}
                 </div>
 
                 {b.status === "approved" && b.qr_token && (

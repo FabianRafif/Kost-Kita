@@ -5,6 +5,7 @@ declare global {
   var __mysqlPool: MysqlPool | undefined;
   var __pgPool: PgPool | undefined;
   var __propFeatureColsEnsured: Promise<void> | undefined;
+  var __bookingKtpColEnsured: Promise<void> | undefined;
 }
 
 function usePostgres(): boolean {
@@ -220,4 +221,31 @@ export async function ensurePropertyFeatureColumns(): Promise<void> {
     })();
   }
   await global.__propFeatureColsEnsured;
+}
+
+export async function ensureBookingKtpColumn(): Promise<void> {
+  if (!isDatabaseConfigured()) return;
+  if (!global.__bookingKtpColEnsured) {
+    global.__bookingKtpColEnsured = (async () => {
+      try {
+        if (usePostgres()) {
+          await getPgPool().query(
+            "ALTER TABLE room_bookings ADD COLUMN IF NOT EXISTS ktp_image_url TEXT NULL"
+          );
+        } else {
+          const [cols] = await getPool().query<RowDataPacket[]>(
+            "SHOW COLUMNS FROM room_bookings LIKE 'ktp_image_url'"
+          );
+          if (cols.length === 0) {
+            await getPool().execute(
+              "ALTER TABLE room_bookings ADD COLUMN ktp_image_url TEXT NULL"
+            );
+          }
+        }
+      } catch {
+        global.__bookingKtpColEnsured = undefined;
+      }
+    })();
+  }
+  await global.__bookingKtpColEnsured;
 }
