@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import type { QrisConfig } from "@/types/database";
+import { decodeQrFromImageUrl } from "@/lib/qris";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { Card } from "@/components/ui/badge";
@@ -14,6 +15,7 @@ export default function AdminPengaturanPage() {
   const [merchantId, setMerchantId] = React.useState("");
   const [instructions, setInstructions] = React.useState("");
   const [qrisImages, setQrisImages] = React.useState<UploadedImageItem[]>([]);
+  const [qrisPayload, setQrisPayload] = React.useState("");
   const [savingQris, setSavingQris] = React.useState(false);
 
   const [brandName, setBrandName] = React.useState("KostKita");
@@ -32,6 +34,7 @@ export default function AdminPengaturanPage() {
         setMerchantName(cfg.merchant_name ?? "");
         setMerchantId(cfg.merchant_id ?? "");
         setInstructions(cfg.instructions ?? "");
+        setQrisPayload(cfg.qris_payload ?? "");
         if (cfg.qris_image_url) {
           setQrisImages([
             {
@@ -55,14 +58,43 @@ export default function AdminPengaturanPage() {
     void load();
   }, []);
 
+  const handleQrisImageChange = async (next: UploadedImageItem[]) => {
+    setQrisImages(next);
+    const url = next[0]?.image_url;
+    if (!url) {
+      setQrisPayload("");
+      return;
+    }
+    const decoded = await decodeQrFromImageUrl(url);
+    if (decoded && decoded.startsWith("0002")) {
+      setQrisPayload(decoded);
+      toast({
+        title: "QRIS terdeteksi otomatis",
+        description: "Nominal tagihan mitra akan otomatis terisi saat QRIS ini di-scan.",
+        type: "success",
+      });
+    }
+  };
+
   const handleSaveQris = async (e: React.FormEvent) => {
     e.preventDefault();
     setSavingQris(true);
     try {
+      const imageUrl = qrisImages[0]?.image_url ?? "";
+      let resolvedPayload = qrisPayload.trim();
+      if (!resolvedPayload && imageUrl) {
+        const decoded = await decodeQrFromImageUrl(imageUrl);
+        if (decoded && decoded.startsWith("0002")) {
+          resolvedPayload = decoded;
+          setQrisPayload(decoded);
+        }
+      }
+
       const payload: QrisConfig = {
         merchant_name: merchantName,
         merchant_id: merchantId,
-        qris_image_url: qrisImages[0]?.image_url ?? "",
+        qris_image_url: imageUrl,
+        qris_payload: resolvedPayload,
         instructions,
       };
 
@@ -142,11 +174,24 @@ export default function AdminPengaturanPage() {
             bucket="platform-assets"
             folderPrefix="qris"
             images={qrisImages}
-            onChange={setQrisImages}
+            onChange={(next) => void handleQrisImageChange(next)}
             multiple={false}
             label="Gambar QRIS Resmi"
-            helperText="Unggah gambar QRIS statis resmi merchant kamu."
+            helperText="Unggah gambar QRIS statis resmi merchant kamu. Sistem otomatis membaca kode QRIS agar nominal terisi otomatis saat di-scan."
           />
+          <div className="space-y-1.5">
+            <Input
+              label="String Payload QRIS (Otomatis Terbaca)"
+              value={qrisPayload}
+              onChange={(e) => setQrisPayload(e.target.value)}
+              placeholder="000201010211... (terisi otomatis saat upload gambar QRIS)"
+            />
+            {qrisPayload.startsWith("0002") && (
+              <p className="text-[11px] font-medium text-emerald-700">
+                ✓ QRIS Dinamis Aktif — saat mitra scan QRIS, nominal tagihan langsung terisi otomatis.
+              </p>
+            )}
+          </div>
           <Textarea
             label="Instruksi Pembayaran"
             rows={4}

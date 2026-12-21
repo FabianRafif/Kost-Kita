@@ -2,8 +2,10 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { QrCode, Download, CheckCircle2, Clock, XCircle } from "lucide-react";
+import QRCode from "qrcode";
+import { QrCode, Download, CheckCircle2, Clock, XCircle, Copy } from "lucide-react";
 import { formatDateID, formatRupiah } from "@/lib/utils";
+import { buildDynamicQrisPayload, decodeQrFromImageUrl } from "@/lib/qris";
 import type { Payment, QrisConfig } from "@/types/database";
 import { Button } from "@/components/ui/button";
 import { Card, Badge } from "@/components/ui/badge";
@@ -29,6 +31,7 @@ export default function MitraPembayaranPage() {
   const [notes, setNotes] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
   const [loading, setLoading] = React.useState(true);
+  const [dynamicQrUrl, setDynamicQrUrl] = React.useState<string | null>(null);
 
   const loadData = React.useCallback(async () => {
     const res = await fetch("/api/mitra/payments");
@@ -64,6 +67,38 @@ export default function MitraPembayaranPage() {
   const activeInvoice = payments.find((p) =>
     ["pending_payment", "waiting_verification"].includes(p.status)
   );
+
+  React.useEffect(() => {
+    let cancelled = false;
+    async function generateDynamicQr() {
+      if (!activeInvoice || !qrisConfig) {
+        setDynamicQrUrl(null);
+        return;
+      }
+      let staticPayload = qrisConfig.qris_payload?.trim() || "";
+      if (!staticPayload && qrisConfig.qris_image_url) {
+        staticPayload = (await decodeQrFromImageUrl(qrisConfig.qris_image_url)) ?? "";
+      }
+      if (!staticPayload) {
+        if (!cancelled) setDynamicQrUrl(null);
+        return;
+      }
+      const dynamicPayload = buildDynamicQrisPayload(staticPayload, Number(activeInvoice.amount));
+      if (!dynamicPayload) {
+        if (!cancelled) setDynamicQrUrl(null);
+        return;
+      }
+      const dataUrl = await QRCode.toDataURL(dynamicPayload, {
+        width: 320,
+        margin: 2,
+      });
+      if (!cancelled) setDynamicQrUrl(dataUrl);
+    }
+    void generateDynamicQr();
+    return () => {
+      cancelled = true;
+    };
+  }, [activeInvoice, qrisConfig]);
 
   const handleUploadProof = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -150,11 +185,25 @@ export default function MitraPembayaranPage() {
                       {activeInvoice.billing_cycle === "yearly" ? "1 Tahun (365 hari)" : "1 Bulan (30 hari)"}
                     </span>
                   </div>
-                  <div className="flex justify-between border-t border-zinc-200 pt-2">
+                  <div className="flex items-center justify-between border-t border-zinc-200 pt-2">
                     <span className="font-semibold text-zinc-900">Total Pembayaran</span>
-                    <span className="text-lg font-bold text-zinc-900">
-                      {formatRupiah(activeInvoice.amount)}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-lg font-bold text-zinc-900">
+                        {formatRupiah(activeInvoice.amount)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void navigator.clipboard.writeText(String(activeInvoice.amount));
+                          toast({ title: "Nominal disalin", type: "info" });
+                        }}
+                        className="rounded-lg border border-zinc-200 bg-white p-1.5 text-zinc-600 hover:bg-zinc-100 cursor-pointer"
+                        title="Salin nominal"
+                        aria-label="Salin nominal"
+                      >
+                        <Copy className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   </div>
                 </div>
 
@@ -167,7 +216,20 @@ export default function MitraPembayaranPage() {
                     <p className="text-[11px] text-zinc-500 mb-3">NMID: {qrisConfig.merchant_id}</p>
                   )}
 
-                  {qrisConfig?.qris_image_url ? (
+                  {dynamicQrUrl ? (
+                    <>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={dynamicQrUrl}
+                        alt="QRIS Dinamis KostKita"
+                        className="h-60 w-60 rounded-2xl object-contain border border-zinc-100"
+                      />
+                      <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-semibold text-emerald-700 border border-emerald-200">
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        Nominal {formatRupiah(activeInvoice.amount)} Otomatis Terisi Saat Scan
+                      </span>
+                    </>
+                  ) : qrisConfig?.qris_image_url ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={qrisConfig.qris_image_url}
@@ -183,10 +245,10 @@ export default function MitraPembayaranPage() {
                     </div>
                   )}
 
-                  {qrisConfig?.qris_image_url && (
+                  {(dynamicQrUrl || qrisConfig?.qris_image_url) && (
                     <a
-                      href={qrisConfig.qris_image_url}
-                      download="QRIS-KostKita.png"
+                      href={dynamicQrUrl || qrisConfig?.qris_image_url || ""}
+                      download={`QRIS-${activeInvoice.invoice_number}.png`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="mt-3"

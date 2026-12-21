@@ -197,6 +197,7 @@ export interface QrisConfig {
   merchant_name: string;
   merchant_id: string;
   qris_image_url: string;
+  qris_payload?: string;
   instructions: string;
 }
 

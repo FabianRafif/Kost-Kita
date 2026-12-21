@@ -84,7 +84,9 @@ export async function POST(req: Request) {
     }
 
     const paymentId = crypto.randomUUID();
-    const amount = computeInvoiceAmount(pkg, parsed.data.billing_cycle);
+    const baseAmount = computeInvoiceAmount(pkg, parsed.data.billing_cycle);
+    const uniqueCode = baseAmount > 0 ? Math.floor(100 + Math.random() * 900) : 0;
+    const amount = baseAmount + uniqueCode;
     const invoiceNumber = generateInvoiceNumber();
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
 
