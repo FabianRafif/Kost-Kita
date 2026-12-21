@@ -977,10 +977,11 @@ export function MarketplaceClient({
             <Image
               src="/images/mitra-person.png"
               alt="Gabung Jadi Mitra Kost Kita"
-              width={360}
-              height={360}
+              width={682}
+              height={1082}
+              quality={95}
               loading="lazy"
-              sizes="(min-width: 1024px) 360px, 288px"
+              sizes="(min-width: 1024px) 520px, 360px"
               className="relative z-10 h-64 sm:h-72 lg:h-[360px] w-auto object-contain object-bottom drop-shadow-[0_18px_35px_rgba(0,0,0,0.35)] select-none"
             />
             <div className="hidden sm:flex items-center gap-2 absolute bottom-6 left-4 lg:left-0 z-20 rounded-2xl bg-white px-4 py-2.5 text-slate-900 shadow-xl">
