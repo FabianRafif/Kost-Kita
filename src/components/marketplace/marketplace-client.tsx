@@ -1047,7 +1047,10 @@ export function MarketplaceClient({
         </div>
 
         <div className="border-t border-slate-100 pt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-500">
-          <p>© {new Date().getFullYear()} Kost Kita. All rights reserved.</p>
+          <p>
+            © {new Date().getFullYear()} Kost Kita ·{" "}
+            <span className="font-semibold text-slate-700">Di bawah naungan Arvanta Studio</span>. All rights reserved.
+          </p>
           <p>Hunian Aman &amp; Nyaman di Seluruh Indonesia</p>
         </div>
       </footer>

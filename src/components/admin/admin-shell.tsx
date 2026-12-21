@@ -220,6 +220,10 @@ export function AdminShell({
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto">
           {children}
         </main>
+        <footer className="border-t border-zinc-200/70 px-4 py-3 text-center text-[11px] text-zinc-500">
+          © {new Date().getFullYear()} KostKita ·{" "}
+          <span className="font-semibold text-zinc-700">Di bawah naungan Arvanta Studio</span>
+        </footer>
       </div>
 
       <Modal

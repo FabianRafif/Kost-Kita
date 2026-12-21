@@ -188,6 +188,10 @@ export default function RegisterPage() {
             </Link>
           </p>
         </div>
+
+        <p className="mt-5 text-center text-[11px] text-zinc-400">
+          © {new Date().getFullYear()} KostKita · Di bawah naungan Arvanta Studio
+        </p>
       </div>
     </div>
   );
