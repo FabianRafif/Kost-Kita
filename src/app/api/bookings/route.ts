@@ -61,10 +61,14 @@ export async function POST(req: Request) {
       owner_id: string;
       name: string;
       owner_user_id: string;
+      is_demo: number;
+      owner_email: string;
     }>(
-      `SELECT r.id, r.owner_id, r.name, o.user_id AS owner_user_id
+      `SELECT r.id, r.owner_id, r.name, o.user_id AS owner_user_id, p.is_demo, pr.email AS owner_email
        FROM rooms r
+       JOIN properties p ON p.id = r.property_id
        JOIN owners o ON o.id = r.owner_id
+       JOIN profiles pr ON pr.id = o.user_id
        WHERE r.id = ? AND r.property_id = ? AND r.deleted_at IS NULL
        LIMIT 1`,
       [roomId, propertyId]
@@ -72,6 +76,13 @@ export async function POST(req: Request) {
 
     if (!room) {
       return NextResponse.json({ error: "Kamar tidak ditemukan." }, { status: 404 });
+    }
+
+    if (room.is_demo || room.owner_email?.endsWith("@kostkita.demo")) {
+      return NextResponse.json(
+        { error: "Properti contoh (demo) tidak dapat dipesan." },
+        { status: 400 }
+      );
     }
 
     const id = crypto.randomUUID();

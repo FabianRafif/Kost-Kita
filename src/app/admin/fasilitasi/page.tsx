@@ -106,6 +106,7 @@ export default function AdminFasilitasiPage() {
   const [propFacilityIds, setPropFacilityIds] = React.useState<string[]>([]);
   const [propImages, setPropImages] = React.useState<UploadedImageItem[]>([]);
   const [savingProp, setSavingProp] = React.useState(false);
+  const [geocoding, setGeocoding] = React.useState(false);
 
   // Room Modal State
   const [roomModalOpen, setRoomModalOpen] = React.useState(false);
@@ -226,6 +227,56 @@ export default function AdminFasilitasiPage() {
   const toggleFacility = (fid: string) => {
     setPropFacilityIds((prev) =>
       prev.includes(fid) ? prev.filter((id) => id !== fid) : [...prev, fid]
+    );
+  };
+
+  const handleLookupCoords = async () => {
+    const q = [propAddress, propDistrict, propCity, propProvince, "Indonesia"]
+      .filter(Boolean)
+      .join(", ");
+    if (!propAddress.trim() && !propCity.trim()) {
+      toast({ title: "Isi alamat atau kota terlebih dahulu", type: "error" });
+      return;
+    }
+    setGeocoding(true);
+    try {
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`
+      );
+      const data = (await res.json()) as Array<{ lat: string; lon: string }>;
+      if (data && data.length > 0) {
+        setPropLat(Number(data[0].lat).toFixed(6));
+        setPropLng(Number(data[0].lon).toFixed(6));
+        toast({ title: "Koordinat lokasi ditemukan", type: "success" });
+      } else {
+        toast({
+          title: "Koordinat tidak ditemukan otomatis",
+          description: "Coba perjelas alamat/kota atau gunakan GPS / input manual.",
+          type: "info",
+        });
+      }
+    } catch {
+      toast({ title: "Gagal mencari koordinat", type: "error" });
+    } finally {
+      setGeocoding(false);
+    }
+  };
+
+  const handleUseGps = () => {
+    if (!navigator.geolocation) {
+      toast({ title: "Browser tidak mendukung GPS", type: "error" });
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setPropLat(pos.coords.latitude.toFixed(6));
+        setPropLng(pos.coords.longitude.toFixed(6));
+        toast({ title: "Koordinat GPS berhasil diambil", type: "success" });
+      },
+      () => {
+        toast({ title: "Gagal mengambil lokasi GPS", type: "error" });
+      },
+      { enableHighAccuracy: true, timeout: 8000 }
     );
   };
 
@@ -582,28 +633,53 @@ export default function AdminFasilitasiPage() {
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <Input
-              label="Latitude (Opsional)"
-              value={propLat}
-              onChange={(e) => setPropLat(e.target.value)}
-              placeholder="-7.7681"
-            />
-            <Input
-              label="Longitude (Opsional)"
-              value={propLng}
-              onChange={(e) => setPropLng(e.target.value)}
-              placeholder="110.3761"
-            />
-            <Select
-              label="Skema Pembayaran"
-              value={propScheme}
-              onChange={(e) => setPropScheme(e.target.value as PaymentScheme)}
-            >
-              <option value="bulanan">Bulanan</option>
-              <option value="tahunan">Tahunan</option>
-              <option value="keduanya">Bulanan &amp; Tahunan</option>
-            </Select>
+          <div className="space-y-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <Input
+                label="Latitude (untuk Kos Terdekat)"
+                value={propLat}
+                onChange={(e) => setPropLat(e.target.value)}
+                placeholder="-7.7681"
+              />
+              <Input
+                label="Longitude (untuk Kos Terdekat)"
+                value={propLng}
+                onChange={(e) => setPropLng(e.target.value)}
+                placeholder="110.3761"
+              />
+              <Select
+                label="Skema Pembayaran"
+                value={propScheme}
+                onChange={(e) => setPropScheme(e.target.value as PaymentScheme)}
+              >
+                <option value="bulanan">Bulanan</option>
+                <option value="tahunan">Tahunan</option>
+                <option value="keduanya">Bulanan &amp; Tahunan</option>
+              </Select>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                isLoading={geocoding}
+                onClick={() => void handleLookupCoords()}
+              >
+                <MapPin className="h-3.5 w-3.5" />
+                Cari Koordinat dari Alamat
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={handleUseGps}
+              >
+                Gunakan GPS Saat Ini
+              </Button>
+              <span className="text-[11px] text-zinc-500">
+                Koordinat membuat kos muncul akurat di fitur &quot;Kos Terdekat&quot;.
+              </span>
+            </div>
           </div>
 
           <Textarea

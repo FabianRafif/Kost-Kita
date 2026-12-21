@@ -268,6 +268,14 @@ export function PropertyDetailClient({
   };
 
   const openBookingModal = (room?: Room) => {
+    if (property.is_demo) {
+      toast({
+        title: "Hanya Contoh, Tidak Untuk Dipesan",
+        description: "Properti demo ini hanya sebagai contoh tampilan dan tidak menerima pemesanan.",
+        type: "info",
+      });
+      return;
+    }
     if (room) setBookingRoomId(room.id);
     else if (!bookingRoomId && rooms[0]) setBookingRoomId(rooms[0].id);
     setBookingOpen(true);
@@ -1180,15 +1188,20 @@ export function PropertyDetailClient({
               </div>
 
               <div className="space-y-2.5">
+                {property.is_demo && (
+                  <div className="rounded-2xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs font-semibold text-amber-900">
+                    Hanya Contoh, Tidak Untuk Dipesan — Properti ini hanya contoh tampilan.
+                  </div>
+                )}
                 <Button
                   size="lg"
-                  style={{ backgroundColor: accent }}
+                  style={property.is_demo ? undefined : { backgroundColor: accent }}
                   onClick={() => openBookingModal()}
-                  disabled={rooms.length === 0}
-                  className="w-full gap-2 rounded-full shadow-md shadow-blue-500/25"
+                  disabled={Boolean(property.is_demo) || rooms.length === 0}
+                  className="w-full gap-2 rounded-full shadow-md shadow-blue-500/25 disabled:opacity-60"
                 >
                   <CalendarDays className="h-4 w-4" />
-                  Ajukan Sewa Kamar
+                  {property.is_demo ? "Hanya Contoh (Tidak Dipesan)" : "Ajukan Sewa Kamar"}
                 </Button>
                 <Button
                   size="lg"
@@ -1252,13 +1265,13 @@ export function PropertyDetailClient({
             <Button
               type="button"
               size="lg"
-              style={{ backgroundColor: brand?.primary_color || "#0F5BFF" }}
+              style={property.is_demo ? undefined : { backgroundColor: brand?.primary_color || "#0F5BFF" }}
               onClick={() => openBookingModal()}
-              disabled={rooms.length === 0}
-              className="h-11 gap-2 rounded-full px-4 sm:px-5 whitespace-nowrap shrink-0 shadow-md shadow-blue-500/25 touch-manipulation"
+              disabled={Boolean(property.is_demo) || rooms.length === 0}
+              className="h-11 gap-2 rounded-full px-4 sm:px-5 whitespace-nowrap shrink-0 shadow-md shadow-blue-500/25 touch-manipulation disabled:opacity-60"
             >
               <CalendarDays className="h-4 w-4 shrink-0" />
-              <span>Ajukan Sewa</span>
+              <span>{property.is_demo ? "Hanya Contoh" : "Ajukan Sewa"}</span>
             </Button>
           </div>
         </div>

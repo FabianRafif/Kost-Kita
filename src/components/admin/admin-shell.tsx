@@ -20,8 +20,13 @@ import {
   X,
   ExternalLink,
   ClipboardEdit,
+  KeyRound,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Modal } from "@/components/ui/modal";
+import { useToast } from "@/components/ui/toast";
 import type { AppRole } from "@/types/database";
 
 const ADMIN_NAV = [
@@ -49,8 +54,36 @@ export function AdminShell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { toast } = useToast();
   const [mobileOpen, setMobileOpen] = React.useState(false);
+  const [pwModalOpen, setPwModalOpen] = React.useState(false);
+  const [currentPassword, setCurrentPassword] = React.useState("");
+  const [newPassword, setNewPassword] = React.useState("");
+  const [savingPw, setSavingPw] = React.useState(false);
   const visibleNav = ADMIN_NAV.filter((item) => item.roles.includes(userRole));
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingPw(true);
+    try {
+      const res = await fetch("/api/auth/change-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast({ title: "Gagal mengganti password", description: data.error, type: "error" });
+        return;
+      }
+      toast({ title: "Password berhasil diperbarui", type: "success" });
+      setPwModalOpen(false);
+      setCurrentPassword("");
+      setNewPassword("");
+    } finally {
+      setSavingPw(false);
+    }
+  };
 
   const handleLogout = async () => {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -132,6 +165,17 @@ export function AdminShell({
         </Link>
         <button
           type="button"
+          onClick={() => {
+            setMobileOpen(false);
+            setPwModalOpen(true);
+          }}
+          className="flex w-full items-center gap-2.5 rounded-2xl px-3.5 py-2 text-xs font-medium text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 cursor-pointer"
+        >
+          <KeyRound className="h-4 w-4" />
+          Ganti Password
+        </button>
+        <button
+          type="button"
           onClick={handleLogout}
           className="flex w-full items-center gap-2.5 rounded-2xl px-3.5 py-2 text-xs font-medium text-red-600 hover:bg-red-50 cursor-pointer"
         >
@@ -167,7 +211,9 @@ export function AdminShell({
           >
             <Menu className="h-5 w-5" />
           </button>
-          <span className="text-sm font-bold text-zinc-900">Super Admin</span>
+          <span className="text-sm font-bold text-zinc-900">
+            {userRole === "mitra_admin" ? "Admin Mitra" : "Super Admin"}
+          </span>
           <div className="w-9" />
         </header>
 
@@ -175,6 +221,40 @@ export function AdminShell({
           {children}
         </main>
       </div>
+
+      <Modal
+        open={pwModalOpen}
+        onClose={() => setPwModalOpen(false)}
+        title="Ganti Password Akun"
+      >
+        <form onSubmit={handleChangePassword} className="space-y-4">
+          <Input
+            label="Password Saat Ini"
+            type="password"
+            required
+            value={currentPassword}
+            onChange={(e) => setCurrentPassword(e.target.value)}
+            placeholder="Masukkan password saat ini"
+          />
+          <Input
+            label="Password Baru"
+            type="password"
+            required
+            minLength={8}
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+            placeholder="Minimal 8 karakter"
+          />
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" onClick={() => setPwModalOpen(false)}>
+              Batal
+            </Button>
+            <Button type="submit" isLoading={savingPw}>
+              Simpan Password
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

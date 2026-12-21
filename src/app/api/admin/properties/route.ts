@@ -57,6 +57,15 @@ export async function PATCH(req: Request) {
 
   await ensurePropertyFeatureColumns();
   const body = await req.json();
+
+  if (body.action === "bulk_demo_publish" && typeof body.is_published === "boolean") {
+    await execute("UPDATE properties SET is_published = ? WHERE is_demo = 1 AND deleted_at IS NULL", [
+      body.is_published ? 1 : 0,
+    ]);
+    revalidatePath("/");
+    return NextResponse.json({ ok: true });
+  }
+
   const { id, is_published, is_verified, is_demo } = body as {
     id?: string;
     is_published?: boolean;

@@ -31,6 +31,7 @@ export default function AdminPropertiPage() {
   const { toast } = useToast();
   const [properties, setProperties] = React.useState<AdminPropertyRow[]>([]);
   const [search, setSearch] = React.useState("");
+  const [demoFilter, setDemoFilter] = React.useState<"all" | "mitra" | "demo">("all");
   const [loading, setLoading] = React.useState(true);
 
   const load = React.useCallback(async () => {
@@ -107,7 +108,26 @@ export default function AdminPropertiPage() {
     void load();
   };
 
+  const bulkDemoPublish = async (publish: boolean) => {
+    const res = await fetch("/api/admin/properties", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "bulk_demo_publish", is_published: publish }),
+    });
+    if (!res.ok) {
+      toast({ title: "Gagal memperbarui properti demo", type: "error" });
+      return;
+    }
+    toast({
+      title: publish ? "Semua properti demo ditayangkan" : "Semua properti demo disembunyikan",
+      type: "success",
+    });
+    void load();
+  };
+
   const filtered = properties.filter((p) => {
+    if (demoFilter === "demo" && !p.is_demo) return false;
+    if (demoFilter === "mitra" && p.is_demo) return false;
     const q = search.trim().toLowerCase();
     if (!q) return true;
     return (
@@ -126,14 +146,33 @@ export default function AdminPropertiPage() {
             Pantau seluruh properti mitra, sembunyikan listing bermasalah, atau hapus properti.
           </p>
         </div>
-        <div className="relative w-full sm:w-72">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
-          <Input
-            placeholder="Cari kos, kota, atau mitra..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-10"
-          />
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative w-full sm:w-64">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
+            <Input
+              placeholder="Cari kos, kota, atau mitra..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-10"
+            />
+          </div>
+          <select
+            value={demoFilter}
+            onChange={(e) => setDemoFilter(e.target.value as "all" | "mitra" | "demo")}
+            className="h-10 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700"
+          >
+            <option value="all">Semua Tipe</option>
+            <option value="mitra">Mitra Asli</option>
+            <option value="demo">Demo Saja</option>
+          </select>
+          <Button size="sm" variant="outline" onClick={() => void bulkDemoPublish(false)}>
+            <EyeOff className="h-3.5 w-3.5" />
+            Sembunyikan Demo
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => void bulkDemoPublish(true)}>
+            <Eye className="h-3.5 w-3.5" />
+            Tayangkan Demo
+          </Button>
         </div>
       </div>
 
