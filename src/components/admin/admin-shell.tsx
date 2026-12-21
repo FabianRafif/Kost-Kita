@@ -21,6 +21,7 @@ import {
   ExternalLink,
   ClipboardEdit,
   KeyRound,
+  UserPlus,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -32,6 +33,7 @@ import type { AppRole } from "@/types/database";
 const ADMIN_NAV = [
   { href: "/admin", label: "Ringkasan", icon: LayoutDashboard, roles: ["super_admin", "mitra_admin"] },
   { href: "/admin/fasilitasi", label: "Fasilitasi Mitra", icon: ClipboardEdit, roles: ["super_admin", "mitra_admin"] },
+  { href: "/admin/prospek", label: "Prospek Mitra (CRM)", icon: UserPlus, roles: ["super_admin", "mitra_admin"] },
   { href: "/admin/mitra", label: "Manajemen Mitra", icon: Users, roles: ["super_admin", "mitra_admin"] },
   { href: "/admin/properti", label: "Moderasi Properti", icon: Building2, roles: ["super_admin", "mitra_admin"] },
   { href: "/admin/pengguna", label: "Manajemen Pengguna", icon: UserCog, roles: ["super_admin"] },

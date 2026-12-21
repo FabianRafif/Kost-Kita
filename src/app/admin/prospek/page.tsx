@@ -1,0 +1,400 @@
+"use client";
+
+import * as React from "react";
+import {
+  MapPin,
+  MessageCircle,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+  UserPlus,
+} from "lucide-react";
+import { buildWhatsAppUrl } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Card, Badge } from "@/components/ui/badge";
+import { Input, Select, Textarea } from "@/components/ui/input";
+import { Modal } from "@/components/ui/modal";
+import { useToast } from "@/components/ui/toast";
+
+type ProspectStatus =
+  | "belum_dihubungi"
+  | "sudah_ditawari"
+  | "uji_coba"
+  | "berlangganan"
+  | "ditolak";
+
+interface ProspectRow {
+  id: string;
+  kost_name: string;
+  city: string;
+  address: string;
+  whatsapp_number: string;
+  google_maps_url: string;
+  status: ProspectStatus;
+  notes: string;
+  updated_at: string;
+}
+
+const STATUS_META: Record<
+  ProspectStatus,
+  { label: string; variant: "default" | "warning" | "success" | "danger" | "outline" }
+> = {
+  belum_dihubungi: { label: "Belum Dihubungi", variant: "outline" },
+  sudah_ditawari: { label: "Sudah Ditawari", variant: "warning" },
+  uji_coba: { label: "Uji Coba 1 Bulan", variant: "default" },
+  berlangganan: { label: "Berlangganan", variant: "success" },
+  ditolak: { label: "Ditolak", variant: "danger" },
+};
+
+export default function AdminProspekPage() {
+  const { toast } = useToast();
+  const [prospects, setProspects] = React.useState<ProspectRow[]>([]);
+  const [search, setSearch] = React.useState("");
+  const [statusFilter, setStatusFilter] = React.useState<string>("all");
+  const [loading, setLoading] = React.useState(true);
+
+  const [modalOpen, setModalOpen] = React.useState(false);
+  const [editingId, setEditingId] = React.useState<string | null>(null);
+  const [kostName, setKostName] = React.useState("");
+  const [city, setCity] = React.useState("");
+  const [address, setAddress] = React.useState("");
+  const [waNumber, setWaNumber] = React.useState("");
+  const [mapsUrl, setMapsUrl] = React.useState("");
+  const [status, setStatus] = React.useState<ProspectStatus>("belum_dihubungi");
+  const [notes, setNotes] = React.useState("");
+  const [saving, setSaving] = React.useState(false);
+
+  const load = React.useCallback(async () => {
+    const res = await fetch("/api/admin/prospects");
+    if (!res.ok) return;
+    const data = await res.json();
+    setProspects(data.prospects ?? []);
+    setLoading(false);
+  }, []);
+
+  React.useEffect(() => {
+    void load();
+  }, [load]);
+
+  const openCreate = () => {
+    setEditingId(null);
+    setKostName("");
+    setCity("");
+    setAddress("");
+    setWaNumber("");
+    setMapsUrl("");
+    setStatus("belum_dihubungi");
+    setNotes("");
+    setModalOpen(true);
+  };
+
+  const openEdit = (p: ProspectRow) => {
+    setEditingId(p.id);
+    setKostName(p.kost_name);
+    setCity(p.city);
+    setAddress(p.address);
+    setWaNumber(p.whatsapp_number);
+    setMapsUrl(p.google_maps_url);
+    setStatus(p.status);
+    setNotes(p.notes);
+    setModalOpen(true);
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const res = await fetch("/api/admin/prospects", {
+        method: editingId ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: editingId,
+          kost_name: kostName,
+          city,
+          address,
+          whatsapp_number: waNumber,
+          google_maps_url: mapsUrl,
+          status,
+          notes,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast({ title: "Gagal menyimpan prospek", description: data.error, type: "error" });
+        return;
+      }
+      toast({
+        title: editingId ? "Prospek diperbarui" : "Prospek baru ditambahkan",
+        type: "success",
+      });
+      setModalOpen(false);
+      void load();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleQuickStatus = async (id: string, nextStatus: ProspectStatus) => {
+    const res = await fetch("/api/admin/prospects", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, status: nextStatus }),
+    });
+    if (!res.ok) return;
+    toast({ title: "Status prospek diperbarui", type: "success" });
+    void load();
+  };
+
+  const handleDelete = async (p: ProspectRow) => {
+    const res = await fetch(`/api/admin/prospects?id=${encodeURIComponent(p.id)}`, {
+      method: "DELETE",
+    });
+    if (!res.ok) return;
+    toast({ title: `Prospek "${p.kost_name}" dihapus`, type: "info" });
+    void load();
+  };
+
+  const filtered = prospects.filter((p) => {
+    if (statusFilter !== "all" && p.status !== statusFilter) return false;
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      p.kost_name.toLowerCase().includes(q) ||
+      p.city.toLowerCase().includes(q) ||
+      p.whatsapp_number.toLowerCase().includes(q)
+    );
+  });
+
+  const buildPitchMessage = (p: ProspectRow) =>
+    `Halo Bapak/Ibu pengelola *${p.kost_name}*${p.city ? ` (${p.city})` : ""},\n\n` +
+    `Kami dari *KostKita* (di bawah naungan Arvanta Studio) ingin mengundang *${p.kost_name}* bergabung sebagai Mitra Resmi KostKita agar lebih mudah ditemukan pencari kos dan pengelolaan kamar/tagihan QR lebih rapi.\n\n` +
+    `• *Gratis Uji Coba 1 Bulan Penuh (30 Hari)*\n` +
+    `• Setelah 1 bulan akses otomatis tertutup, dan untuk lanjut wajib berlangganan *mulai Rp 79.000/bulan* (0% komisi per kamar)\n` +
+    `• Tim fasilitator kami siap bantu input foto & data kos Anda.\n\n` +
+    `Info lengkap & paket: https://kostkitaid-nu.vercel.app/gabung-mitra\n` +
+    `Daftar langsung: https://kostkitaid-nu.vercel.app/register`;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-zinc-900">Prospek Mitra (CRM)</h1>
+          <p className="text-sm text-zinc-500">
+            Catat dan pantau kos calon mitra yang sudah dihubungi, uji coba 1 bulan, hingga berlangganan.
+          </p>
+        </div>
+        <Button onClick={openCreate}>
+          <Plus className="h-4 w-4" />
+          Tambah Prospek
+        </Button>
+      </div>
+
+      {/* Pipeline Summary */}
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+        {(Object.keys(STATUS_META) as ProspectStatus[]).map((key) => {
+          const count = prospects.filter((p) => p.status === key).length;
+          return (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setStatusFilter((prev) => (prev === key ? "all" : key))}
+              className={`rounded-2xl border p-3.5 text-left transition-colors cursor-pointer ${
+                statusFilter === key
+                  ? "border-zinc-900 bg-zinc-900 text-white"
+                  : "border-zinc-200 bg-white hover:bg-zinc-50"
+              }`}
+            >
+              <p className="text-[11px] opacity-80">{STATUS_META[key].label}</p>
+              <p className="text-xl font-bold mt-1">{count}</p>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Filters */}
+      <div className="flex flex-col sm:flex-row gap-2 sm:items-center">
+        <div className="relative flex-1 max-w-sm">
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
+          <Input
+            placeholder="Cari nama kos, kota, atau nomor WA..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-10"
+          />
+        </div>
+        <select
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          className="h-10 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700"
+        >
+          <option value="all">Semua Status</option>
+          {(Object.keys(STATUS_META) as ProspectStatus[]).map((key) => (
+            <option key={key} value={key}>
+              {STATUS_META[key].label}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {/* List */}
+      {loading ? (
+        <p className="text-sm text-zinc-500">Memuat data prospek...</p>
+      ) : filtered.length === 0 ? (
+        <Card className="p-8 text-center space-y-2">
+          <UserPlus className="h-8 w-8 text-zinc-400 mx-auto" />
+          <p className="text-sm font-medium text-zinc-700">Belum ada catatan prospek yang cocok.</p>
+        </Card>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {filtered.map((p) => (
+            <Card key={p.id} className="p-5 space-y-3">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-base font-bold text-zinc-900">{p.kost_name}</h2>
+                    <Badge variant={STATUS_META[p.status]?.variant ?? "default"}>
+                      {STATUS_META[p.status]?.label ?? p.status}
+                    </Badge>
+                  </div>
+                  {(p.city || p.address) && (
+                    <p className="text-xs text-zinc-500 flex items-start gap-1">
+                      <MapPin className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                      <span>{[p.address, p.city].filter(Boolean).join(", ")}</span>
+                    </p>
+                  )}
+                  {p.whatsapp_number && (
+                    <p className="text-xs font-medium text-zinc-700">WA: {p.whatsapp_number}</p>
+                  )}
+                </div>
+                <div className="flex items-center gap-1 shrink-0">
+                  <Button size="sm" variant="ghost" onClick={() => openEdit(p)}>
+                    <Pencil className="h-3.5 w-3.5" />
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="text-red-600 hover:bg-red-50"
+                    onClick={() => void handleDelete(p)}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              </div>
+
+              {p.notes && (
+                <p className="rounded-xl bg-zinc-50 px-3 py-2 text-xs text-zinc-600">{p.notes}</p>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-zinc-100">
+                <select
+                  value={p.status}
+                  onChange={(e) => void handleQuickStatus(p.id, e.target.value as ProspectStatus)}
+                  className="h-9 rounded-xl border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700"
+                >
+                  {(Object.keys(STATUS_META) as ProspectStatus[]).map((key) => (
+                    <option key={key} value={key}>
+                      {STATUS_META[key].label}
+                    </option>
+                  ))}
+                </select>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {p.google_maps_url && (
+                    <a
+                      href={p.google_maps_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-xs font-semibold text-zinc-600 hover:underline"
+                    >
+                      Maps
+                    </a>
+                  )}
+                  {p.whatsapp_number && (
+                    <a
+                      href={buildWhatsAppUrl(p.whatsapp_number, buildPitchMessage(p))}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                    >
+                      <MessageCircle className="h-3.5 w-3.5" />
+                      Kirim Penawaran WA
+                    </a>
+                  )}
+                </div>
+              </div>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      <Modal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title={editingId ? "Edit Prospek Mitra" : "Tambah Prospek Mitra Baru"}
+      >
+        <form onSubmit={handleSave} className="space-y-3.5">
+          <Input
+            label="Nama Kos"
+            required
+            value={kostName}
+            onChange={(e) => setKostName(e.target.value)}
+            placeholder="Contoh: Green Village Kost Medan"
+          />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Input
+              label="Kota"
+              value={city}
+              onChange={(e) => setCity(e.target.value)}
+              placeholder="Medan / Pematang Siantar"
+            />
+            <Input
+              label="Nomor WhatsApp"
+              value={waNumber}
+              onChange={(e) => setWaNumber(e.target.value)}
+              placeholder="081234567890"
+            />
+          </div>
+          <Input
+            label="Alamat"
+            value={address}
+            onChange={(e) => setAddress(e.target.value)}
+            placeholder="Jl. Contoh No. 10"
+          />
+          <Input
+            label="Link Google Maps (Opsional)"
+            value={mapsUrl}
+            onChange={(e) => setMapsUrl(e.target.value)}
+            placeholder="https://maps.app.goo.gl/..."
+          />
+          <Select
+            label="Status Prospek"
+            value={status}
+            onChange={(e) => setStatus(e.target.value as ProspectStatus)}
+          >
+            {(Object.keys(STATUS_META) as ProspectStatus[]).map((key) => (
+              <option key={key} value={key}>
+                {STATUS_META[key].label}
+              </option>
+            ))}
+          </Select>
+          <Textarea
+            label="Catatan Follow-up"
+            rows={3}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="Misal: Sudah dikirim penawaran WA, tunggu balasan pemilik."
+          />
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="ghost" onClick={() => setModalOpen(false)}>
+              Batal
+            </Button>
+            <Button type="submit" isLoading={saving}>
+              Simpan Prospek
+            </Button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}

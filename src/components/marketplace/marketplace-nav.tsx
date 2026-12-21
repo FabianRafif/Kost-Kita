@@ -160,8 +160,11 @@ export function MarketplaceNav({
               Bandingkan
             </Link>
             <Link
-              href={isLoggedIn ? dashboardHref : "/mitra/daftar"}
-              className="hover:text-[#0F5BFF] transition-colors"
+              href={isLoggedIn ? dashboardHref : "/gabung-mitra"}
+              className={cn(
+                "hover:text-[#0F5BFF] transition-colors",
+                pathname === "/gabung-mitra" && "text-[#0F5BFF] font-semibold"
+              )}
             >
               {userRole === "super_admin"
                 ? "Dashboard Admin"

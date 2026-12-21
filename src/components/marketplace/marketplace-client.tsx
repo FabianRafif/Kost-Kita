@@ -1022,7 +1022,9 @@ export function MarketplaceClient({
               <Link href="/favorit" prefetch={false} className="hover:text-[#0F5BFF]">Favorit</Link>
               <Link href="/bandingkan" className="hover:text-[#0F5BFF]">Bandingkan</Link>
               <Link href="/login" className="hover:text-[#0F5BFF]">Masuk</Link>
-              <Link href="/register" className="text-[#E85D24] hover:underline font-semibold">Daftar Mitra</Link>
+              <Link href="/gabung-mitra" className="text-[#E85D24] hover:underline font-semibold">Gabung Mitra</Link>
+              <Link href="/privasi" className="hover:text-[#0F5BFF]">Kebijakan Privasi</Link>
+              <Link href="/syarat" className="hover:text-[#0F5BFF]">Syarat &amp; Ketentuan</Link>
               <a
                 href="/downloads/KostKita-v1.1.1.apk"
                 download="KostKita-v1.1.1.apk"
