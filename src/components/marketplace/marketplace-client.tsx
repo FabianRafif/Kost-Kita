@@ -1023,6 +1023,13 @@ export function MarketplaceClient({
               <Link href="/bandingkan" className="hover:text-[#0F5BFF]">Bandingkan</Link>
               <Link href="/login" className="hover:text-[#0F5BFF]">Masuk</Link>
               <Link href="/register" className="text-[#E85D24] hover:underline font-semibold">Daftar Mitra</Link>
+              <a
+                href="/downloads/KostKita-v1.1.0.apk"
+                download="KostKita-v1.1.0.apk"
+                className="text-[#0F5BFF] hover:underline font-semibold"
+              >
+                Download Aplikasi (.APK)
+              </a>
             </div>
           </div>
 
