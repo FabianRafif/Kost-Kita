@@ -19,7 +19,7 @@ export async function POST(req: Request) {
     }
 
     const email = parsed.data.email.trim().toLowerCase();
-    const rl = checkRateLimit(`login:${ip}:${email}`, 10, 60_000);
+    const rl = await checkRateLimit(`login:${ip}:${email}`, 10, 60_000);
     if (!rl.allowed) {
       return NextResponse.json(
         { error: `Terlalu banyak percobaan login. Coba lagi dalam ${rl.retryAfterSec} detik.` },

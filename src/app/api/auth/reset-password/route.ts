@@ -13,7 +13,7 @@ function getJwtSecret(): Uint8Array {
 export async function POST(req: Request) {
   try {
     const ip = getClientIp(req);
-    const rl = checkRateLimit(`reset:${ip}`, 5, 60_000);
+    const rl = await checkRateLimit(`reset:${ip}`, 5, 60_000);
     if (!rl.allowed) {
       return NextResponse.json(
         { error: `Terlalu banyak percobaan. Coba lagi dalam ${rl.retryAfterSec} detik.` },

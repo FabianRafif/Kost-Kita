@@ -11,7 +11,7 @@ import type { RowDataPacket } from "mysql2/promise";
 export async function POST(req: Request) {
   try {
     const ip = getClientIp(req);
-    const rl = checkRateLimit(`register:${ip}`, 5, 60_000);
+    const rl = await checkRateLimit(`register:${ip}`, 5, 60_000);
     if (!rl.allowed) {
       return NextResponse.json(
         { error: `Terlalu banyak percobaan pendaftaran. Coba lagi dalam ${rl.retryAfterSec} detik.` },

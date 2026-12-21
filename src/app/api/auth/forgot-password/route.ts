@@ -20,7 +20,7 @@ export async function POST(req: Request) {
     }
 
     const ip = getClientIp(req);
-    const rl = checkRateLimit(`forgot:${ip}:${email}`, 3, 60_000);
+    const rl = await checkRateLimit(`forgot:${ip}:${email}`, 3, 60_000);
     if (!rl.allowed) {
       return NextResponse.json(
         { error: `Terlalu banyak permintaan reset. Coba lagi dalam ${rl.retryAfterSec} detik.` },

@@ -22,7 +22,7 @@ export function getClientIp(req: Request): string {
   return req.headers.get("x-real-ip")?.trim() || "unknown";
 }
 
-export function checkRateLimit(
+function checkMemoryRateLimit(
   key: string,
   limit: number,
   windowMs: number
@@ -48,4 +48,66 @@ export function checkRateLimit(
 
   existing.count += 1;
   return { allowed: true, retryAfterSec: 0 };
+}
+
+/**
+ * Checks rate limit using Upstash Redis REST API when configured
+ * (`UPSTASH_REDIS_REST_URL` & `UPSTASH_REDIS_REST_TOKEN`), with automatic
+ * fallback to in-memory limiting for local development or transient errors.
+ */
+export async function checkRateLimit(
+  key: string,
+  limit: number,
+  windowMs: number
+): Promise<{ allowed: boolean; retryAfterSec: number }> {
+  const url = process.env.UPSTASH_REDIS_REST_URL?.trim().replace(/\/+$/, "");
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
+
+  if (!url || !token) {
+    return checkMemoryRateLimit(key, limit, windowMs);
+  }
+
+  const redisKey = `rl:${key}`;
+  try {
+    const res = await fetch(`${url}/pipeline`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify([
+        ["INCR", redisKey],
+        ["PTTL", redisKey],
+      ]),
+      cache: "no-store",
+    });
+
+    if (!res.ok) {
+      return checkMemoryRateLimit(key, limit, windowMs);
+    }
+
+    const data = (await res.json()) as Array<{ result?: number }>;
+    const count = Number(data?.[0]?.result ?? 1);
+    const pttl = Number(data?.[1]?.result ?? -1);
+
+    if (count === 1 || pttl < 0) {
+      await fetch(`${url}/pexpire/${encodeURIComponent(redisKey)}/${Math.max(1000, windowMs)}`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      }).catch(() => {});
+    }
+
+    if (count > limit) {
+      const ttlMs = pttl > 0 ? pttl : windowMs;
+      return {
+        allowed: false,
+        retryAfterSec: Math.max(1, Math.ceil(ttlMs / 1000)),
+      };
+    }
+
+    return { allowed: true, retryAfterSec: 0 };
+  } catch {
+    return checkMemoryRateLimit(key, limit, windowMs);
+  }
 }
