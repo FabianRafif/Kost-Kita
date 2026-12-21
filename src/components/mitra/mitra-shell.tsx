@@ -61,6 +61,25 @@ export function MitraShell({
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = React.useState(false);
 
+  React.useEffect(() => {
+    const androidUi = (
+      window as unknown as {
+        AndroidUi?: { setSwipeRefreshEnabled?: (enabled: boolean) => void };
+      }
+    ).AndroidUi;
+    androidUi?.setSwipeRefreshEnabled?.(!mobileOpen);
+
+    if (mobileOpen) {
+      document.body.style.overflow = "hidden";
+    } else {
+      document.body.style.overflow = "";
+    }
+    return () => {
+      document.body.style.overflow = "";
+      androidUi?.setSwipeRefreshEnabled?.(true);
+    };
+  }, [mobileOpen]);
+
   const handleLogout = async () => {
     await fetch("/api/auth/logout", { method: "POST" });
     router.push("/login");
@@ -106,7 +125,7 @@ export function MitraShell({
                 href={item.href}
                 onClick={() => setMobileOpen(false)}
                 className={cn(
-                  "flex items-center justify-between rounded-2xl px-3.5 py-2.5 text-sm font-medium transition-colors",
+                  "flex items-center justify-between rounded-2xl px-3.5 py-2.5 text-sm font-medium transition-colors touch-manipulation active:scale-[0.98]",
                   active
                     ? "bg-zinc-900 text-white"
                     : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
@@ -172,8 +191,8 @@ export function MitraShell({
       {/* Mobile Drawer */}
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
-          <div className="fixed inset-0 bg-black/40" onClick={() => setMobileOpen(false)} />
-          <aside className="relative z-10 w-72 max-w-[85vw] bg-white h-full overflow-y-auto shadow-2xl">
+          <div className="fixed inset-0 bg-black/40 touch-none" onClick={() => setMobileOpen(false)} />
+          <aside className="relative z-10 w-72 max-w-[85vw] bg-white h-[100dvh] overflow-y-auto overscroll-contain touch-pan-y shadow-2xl">
             {navContent}
           </aside>
         </div>
@@ -181,11 +200,11 @@ export function MitraShell({
 
       {/* Main Content */}
       <div className="lg:pl-64 min-w-0 flex flex-col min-h-screen">
-        <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-zinc-200 bg-white/95 backdrop-blur-sm px-4 lg:hidden">
+        <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-zinc-200 bg-white px-4 lg:hidden">
           <button
             type="button"
             onClick={() => setMobileOpen(true)}
-            className="rounded-xl p-2 text-zinc-700 hover:bg-zinc-100"
+            className="rounded-xl p-2 text-zinc-700 hover:bg-zinc-100 touch-manipulation active:scale-95"
             aria-label="Buka Menu"
           >
             <Menu className="h-5 w-5" />
