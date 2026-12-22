@@ -2,14 +2,18 @@
 
 import * as React from "react";
 import {
+  Download,
+  FileSpreadsheet,
   MapPin,
   MessageCircle,
   Pencil,
   Plus,
   Search,
   Trash2,
+  Upload,
   UserPlus,
 } from "lucide-react";
+import { parseProspectCsv, type ParsedProspectRow } from "@/lib/prospects-csv";
 import { buildWhatsAppUrl } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, Badge } from "@/components/ui/badge";
@@ -64,6 +68,12 @@ export default function AdminProspekPage() {
   const [status, setStatus] = React.useState<ProspectStatus>("belum_dihubungi");
   const [notes, setNotes] = React.useState("");
   const [saving, setSaving] = React.useState(false);
+
+  const [importOpen, setImportOpen] = React.useState(false);
+  const [parsedRows, setParsedRows] = React.useState<ParsedProspectRow[]>([]);
+  const [importFileName, setImportFileName] = React.useState("");
+  const [importing, setImporting] = React.useState(false);
+  const [waTemplate, setWaTemplate] = React.useState<"penawaran" | "followup" | "paket">("penawaran");
 
   const load = React.useCallback(async () => {
     const res = await fetch("/api/admin/prospects");
@@ -166,14 +176,111 @@ export default function AdminProspekPage() {
     );
   });
 
-  const buildPitchMessage = (p: ProspectRow) =>
-    `Halo Bapak/Ibu pengelola *${p.kost_name}*${p.city ? ` (${p.city})` : ""},\n\n` +
-    `Kami dari *KostKita* (di bawah naungan Arvanta Studio) ingin mengundang *${p.kost_name}* bergabung sebagai Mitra Resmi KostKita agar lebih mudah ditemukan pencari kos dan pengelolaan kamar/tagihan QR lebih rapi.\n\n` +
-    `• *Gratis Uji Coba 1 Bulan Penuh (30 Hari)*\n` +
-    `• Setelah 1 bulan akses otomatis tertutup, dan untuk lanjut wajib berlangganan *mulai Rp 79.000/bulan* (0% komisi per kamar)\n` +
-    `• Tim fasilitator kami siap bantu input foto & data kos Anda.\n\n` +
-    `Info lengkap & paket: https://kostkitaid-nu.vercel.app/gabung-mitra\n` +
-    `Daftar langsung: https://kostkitaid-nu.vercel.app/register`;
+  const buildPitchMessage = (p: ProspectRow, template: "penawaran" | "followup" | "paket") => {
+    const location = p.city ? ` (${p.city})` : "";
+    if (template === "followup") {
+      return (
+        `Halo Bapak/Ibu pengelola *${p.kost_name}*${location},\n\n` +
+        `Menindaklanjuti info sebelumnya dari *KostKita* (Arvanta Studio), apakah ada yang ingin ditanyakan seputar uji coba gratis 1 bulan?\n\n` +
+        `Tim kami siap bantu inputkan foto kamar, fasilitas, dan alamat kos secara gratis agar langsung siap terima penyewa.\n\n` +
+        `Daftar langsung: https://kostkitaid-nu.vercel.app/register`
+      );
+    }
+    if (template === "paket") {
+      return (
+        `Halo Bapak/Ibu pengelola *${p.kost_name}*${location},\n\n` +
+        `Sekadar menginformasikan, setelah masa uji coba 1 bulan selesai, paket berlangganan *KostKita* tersedia mulai *Rp 79.000/bulan* (0% komisi per kamar).\n\n` +
+        `Cek detail paket di: https://kostkitaid-nu.vercel.app/gabung-mitra`
+      );
+    }
+    return (
+      `Halo Bapak/Ibu pengelola *${p.kost_name}*${location},\n\n` +
+      `Kami dari *KostKita* (di bawah naungan Arvanta Studio) ingin mengundang *${p.kost_name}* bergabung sebagai Mitra Resmi KostKita agar lebih mudah ditemukan pencari kos dan pengelolaan kamar/tagihan QR lebih rapi.\n\n` +
+      `• *Gratis Uji Coba 1 Bulan Penuh (30 Hari)*\n` +
+      `• Setelah 1 bulan akses otomatis tertutup, dan untuk lanjut wajib berlangganan *mulai Rp 79.000/bulan* (0% komisi per kamar)\n` +
+      `• Tim fasilitator kami siap bantu input foto & data kos Anda.\n\n` +
+      `Info lengkap & paket: https://kostkitaid-nu.vercel.app/gabung-mitra\n` +
+      `Daftar langsung: https://kostkitaid-nu.vercel.app/register`
+    );
+  };
+
+  const handleOpenWhatsApp = async (p: ProspectRow) => {
+    const url = buildWhatsAppUrl(p.whatsapp_number, buildPitchMessage(p, waTemplate));
+    window.open(url, "_blank", "noopener,noreferrer");
+
+    if (p.status === "belum_dihubungi") {
+      const res = await fetch("/api/admin/prospects", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: p.id, status: "sudah_ditawari" }),
+      });
+      if (res.ok) {
+        toast({
+          title: "WA dibuka & status otomatis diperbarui",
+          description: `${p.kost_name} dipindahkan ke Sudah Ditawari.`,
+          type: "success",
+        });
+        void load();
+      }
+    }
+  };
+
+  const handleDownloadCsvTemplate = () => {
+    const sample =
+      "\uFEFFnama_kos,kota,alamat,whatsapp,google_maps,catatan\n" +
+      '"Kos Melati Indah","Medan","Jl. Setia Budi No. 12","081234567890","https://maps.app.goo.gl/contoh","Prospek dari Google Maps"\n';
+    const blob = new Blob([sample], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "template-prospek-kostkita.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleCsvFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImportFileName(file.name);
+    const text = await file.text();
+    const rows = parseProspectCsv(text);
+    setParsedRows(rows);
+    if (rows.length === 0) {
+      toast({
+        title: "File tidak terbaca",
+        description: "Pastikan format CSV memiliki kolom nama_kos dan minimal 1 baris data.",
+        type: "error",
+      });
+    }
+  };
+
+  const handleImportSubmit = async () => {
+    if (parsedRows.length === 0) return;
+    setImporting(true);
+    try {
+      const res = await fetch("/api/admin/prospects/import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ rows: parsedRows }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast({ title: "Gagal import prospek", description: data.error, type: "error" });
+        return;
+      }
+      toast({
+        title: "Import prospek selesai",
+        description: `${data.inserted} prospek baru ditambahkan, ${data.skipped} dilewati (duplikat/kosong).`,
+        type: "success",
+      });
+      setImportOpen(false);
+      setParsedRows([]);
+      setImportFileName("");
+      void load();
+    } finally {
+      setImporting(false);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -184,10 +291,23 @@ export default function AdminProspekPage() {
             Catat dan pantau kos calon mitra yang sudah dihubungi, uji coba 1 bulan, hingga berlangganan.
           </p>
         </div>
-        <Button onClick={openCreate}>
-          <Plus className="h-4 w-4" />
-          Tambah Prospek
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            onClick={() => {
+              setParsedRows([]);
+              setImportFileName("");
+              setImportOpen(true);
+            }}
+          >
+            <FileSpreadsheet className="h-4 w-4" />
+            Import CSV (Excel)
+          </Button>
+          <Button onClick={openCreate}>
+            <Plus className="h-4 w-4" />
+            Tambah Prospek
+          </Button>
+        </div>
       </div>
 
       {/* Pipeline Summary */}
@@ -234,6 +354,16 @@ export default function AdminProspekPage() {
               {STATUS_META[key].label}
             </option>
           ))}
+        </select>
+        <select
+          value={waTemplate}
+          onChange={(e) => setWaTemplate(e.target.value as "penawaran" | "followup" | "paket")}
+          title="Template Pesan WA 1-Klik"
+          className="h-10 rounded-xl border border-emerald-200 bg-emerald-50/60 px-3 text-xs font-semibold text-emerald-800"
+        >
+          <option value="penawaran">Template WA: Penawaran Awal</option>
+          <option value="followup">Template WA: Follow-Up</option>
+          <option value="paket">Template WA: Info Paket 79rb</option>
         </select>
       </div>
 
@@ -311,15 +441,14 @@ export default function AdminProspekPage() {
                     </a>
                   )}
                   {p.whatsapp_number && (
-                    <a
-                      href={buildWhatsAppUrl(p.whatsapp_number, buildPitchMessage(p))}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                    <button
+                      type="button"
+                      onClick={() => void handleOpenWhatsApp(p)}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 cursor-pointer"
                     >
                       <MessageCircle className="h-3.5 w-3.5" />
-                      Kirim Penawaran WA
-                    </a>
+                      Kirim WA
+                    </button>
                   )}
                 </div>
               </div>
@@ -327,6 +456,70 @@ export default function AdminProspekPage() {
           ))}
         </div>
       )}
+
+      <Modal
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        title="Import Prospek Massal (CSV / Excel)"
+      >
+        <div className="space-y-4">
+          <p className="text-xs text-zinc-600 leading-relaxed">
+            Upload file <strong>.csv</strong> dari Excel atau Google Sheets (mendukung pemisah koma maupun titik koma). Data dengan nama kos atau nomor WA yang sudah ada akan otomatis dilewati agar tidak duplikat.
+          </p>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" size="sm" variant="outline" onClick={handleDownloadCsvTemplate}>
+              <Download className="h-3.5 w-3.5" />
+              Download Template CSV
+            </Button>
+            <label className="inline-flex items-center gap-1.5 rounded-xl bg-zinc-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-zinc-800 cursor-pointer">
+              <Upload className="h-3.5 w-3.5" />
+              Pilih File CSV
+              <input
+                type="file"
+                accept=".csv,.txt,text/csv"
+                className="hidden"
+                onChange={(e) => void handleCsvFileChange(e)}
+              />
+            </label>
+            {importFileName && (
+              <span className="text-xs font-medium text-zinc-600 truncate max-w-[200px]">
+                {importFileName}
+              </span>
+            )}
+          </div>
+
+          {parsedRows.length > 0 && (
+            <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 space-y-2">
+              <p className="text-xs font-semibold text-zinc-800">
+                Terbaca {parsedRows.length} prospek siap import (pratinjau 5 pertama):
+              </p>
+              <ul className="space-y-1 text-[11px] text-zinc-600">
+                {parsedRows.slice(0, 5).map((r, i) => (
+                  <li key={`${r.kost_name}-${i}`} className="truncate">
+                    • <strong>{r.kost_name}</strong>
+                    {r.city ? ` (${r.city})` : ""} — {r.whatsapp_number || "Tanpa WA"}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="ghost" onClick={() => setImportOpen(false)}>
+              Batal
+            </Button>
+            <Button
+              type="button"
+              isLoading={importing}
+              disabled={parsedRows.length === 0}
+              onClick={() => void handleImportSubmit()}
+            >
+              Import {parsedRows.length > 0 ? `${parsedRows.length} Prospek` : ""}
+            </Button>
+          </div>
+        </div>
+      </Modal>
 
       <Modal
         open={modalOpen}

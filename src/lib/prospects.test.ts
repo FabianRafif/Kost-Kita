@@ -1,0 +1,50 @@
+import { describe, expect, it } from "vitest";
+import { normalizeWaDigits, parseProspectCsv } from "./prospects-csv";
+
+describe("normalizeWaDigits", () => {
+  it("normalizes 62, +62, and 08 prefixes consistently", () => {
+    expect(normalizeWaDigits("0812-3456-7890")).toBe("81234567890");
+    expect(normalizeWaDigits("+62 812 3456 7890")).toBe("81234567890");
+    expect(normalizeWaDigits("6281234567890")).toBe("81234567890");
+  });
+});
+
+describe("parseProspectCsv", () => {
+  it("parses comma-delimited CSV with Indonesian headers", () => {
+    const csv =
+      "\uFEFFnama_kos,kota,whatsapp,catatan\n" +
+      '"Kos Melati, Indah",Medan,081234567890,Prospek baru\n' +
+      "Kos Anggrek,Bandung,628987654321,\n";
+
+    const rows = parseProspectCsv(csv);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({
+      kost_name: "Kos Melati, Indah",
+      city: "Medan",
+      whatsapp_number: "081234567890",
+      notes: "Prospek baru",
+      status: "belum_dihubungi",
+    });
+    expect(rows[1].kost_name).toBe("Kos Anggrek");
+  });
+
+  it("parses semicolon-delimited Excel CSV", () => {
+    const csv =
+      "Nama Kos;Kota;No WA;Status\n" +
+      "Green Village;Medan;081262943812;sudah_ditawari\n";
+
+    const rows = parseProspectCsv(csv);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      kost_name: "Green Village",
+      city: "Medan",
+      whatsapp_number: "081262943812",
+      status: "sudah_ditawari",
+    });
+  });
+
+  it("returns empty array when required kost_name column is missing", () => {
+    const csv = "kota,whatsapp\nMedan,081234567890\n";
+    expect(parseProspectCsv(csv)).toEqual([]);
+  });
+});

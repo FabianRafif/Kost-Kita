@@ -1,0 +1,147 @@
+export const VALID_PROSPECT_STATUSES = [
+  "belum_dihubungi",
+  "sudah_ditawari",
+  "uji_coba",
+  "berlangganan",
+  "ditolak",
+] as const;
+
+export type ProspectStatusValue = (typeof VALID_PROSPECT_STATUSES)[number];
+
+export interface ParsedProspectRow {
+  kost_name: string;
+  city: string;
+  address: string;
+  whatsapp_number: string;
+  google_maps_url: string;
+  notes: string;
+  status: ProspectStatusValue;
+}
+
+export function normalizeWaDigits(raw: string | null | undefined): string {
+  const digits = String(raw ?? "").replace(/\D/g, "");
+  if (!digits) return "";
+  if (digits.startsWith("62")) return digits.slice(2);
+  if (digits.startsWith("0")) return digits.slice(1);
+  return digits;
+}
+
+function splitCsvLine(line: string, delimiter: string): string[] {
+  const cells: string[] = [];
+  let current = "";
+  let inQuotes = false;
+
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        current += '"';
+        i += 1;
+      } else {
+        inQuotes = !inQuotes;
+      }
+      continue;
+    }
+    if (ch === delimiter && !inQuotes) {
+      cells.push(current.trim());
+      current = "";
+      continue;
+    }
+    current += ch;
+  }
+  cells.push(current.trim());
+  return cells;
+}
+
+function normalizeHeader(h: string): string {
+  return h
+    .replace(/^\uFEFF/, "")
+    .trim()
+    .toLowerCase()
+    .replace(/[\s\-]+/g, "_");
+}
+
+function mapHeaderField(norm: string): keyof ParsedProspectRow | null {
+  if (["kost_name", "nama_kos", "nama_kost", "nama", "kos", "properti"].includes(norm)) {
+    return "kost_name";
+  }
+  if (["city", "kota", "daerah", "wilayah"].includes(norm)) {
+    return "city";
+  }
+  if (["address", "alamat", "lokasi"].includes(norm)) {
+    return "address";
+  }
+  if (
+    ["whatsapp_number", "whatsapp", "wa", "no_wa", "nomor_wa", "telepon", "no_hp", "hp"].includes(
+      norm
+    )
+  ) {
+    return "whatsapp_number";
+  }
+  if (["google_maps_url", "maps", "google_maps", "link_maps", "url_maps"].includes(norm)) {
+    return "google_maps_url";
+  }
+  if (["notes", "catatan", "keterangan"].includes(norm)) {
+    return "notes";
+  }
+  if (["status"].includes(norm)) {
+    return "status";
+  }
+  return null;
+}
+
+/**
+ * Parses CSV text exported from Excel (`,` or `;` delimiter) or Google Sheets
+ * into normalized prospect rows ready for bulk import.
+ */
+export function parseProspectCsv(csvText: string): ParsedProspectRow[] {
+  const cleaned = csvText.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+  const lines = cleaned.split("\n").filter((l) => l.trim().length > 0);
+  if (lines.length < 2) return [];
+
+  const headerLine = lines[0];
+  const commaCount = (headerLine.match(/,/g) ?? []).length;
+  const semiCount = (headerLine.match(/;/g) ?? []).length;
+  const delimiter = semiCount > commaCount ? ";" : ",";
+
+  const rawHeaders = splitCsvLine(headerLine, delimiter);
+  const fieldMap = rawHeaders.map((h) => mapHeaderField(normalizeHeader(h)));
+
+  if (!fieldMap.includes("kost_name")) {
+    return [];
+  }
+
+  const rows: ParsedProspectRow[] = [];
+  for (let i = 1; i < lines.length; i += 1) {
+    const cells = splitCsvLine(lines[i], delimiter);
+    const row: ParsedProspectRow = {
+      kost_name: "",
+      city: "",
+      address: "",
+      whatsapp_number: "",
+      google_maps_url: "",
+      notes: "",
+      status: "belum_dihubungi",
+    };
+
+    for (let c = 0; c < fieldMap.length; c += 1) {
+      const key = fieldMap[c];
+      if (!key) continue;
+      const val = (cells[c] ?? "").trim();
+      if (key === "status") {
+        const lower = val.toLowerCase().replace(/\s+/g, "_");
+        if ((VALID_PROSPECT_STATUSES as readonly string[]).includes(lower)) {
+          row.status = lower as ProspectStatusValue;
+        }
+      } else {
+        row[key] = val;
+      }
+    }
+
+    if (row.kost_name) {
+      rows.push(row);
+    }
+  }
+
+  return rows;
+}

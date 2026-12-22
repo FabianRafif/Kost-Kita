@@ -14,6 +14,7 @@ import { getCurrentUserContext } from "@/lib/auth/session";
 import { query } from "@/lib/db/mysql";
 import { formatRupiah } from "@/lib/utils";
 import { MarketplaceNav } from "@/components/marketplace/marketplace-nav";
+import { DemoConsultButton } from "@/components/marketplace/demo-consult-modal";
 import type { Package, PackageFeature } from "@/types/database";
 
 export const dynamic = "force-dynamic";
@@ -68,6 +69,7 @@ export default async function GabungMitraPage() {
               >
                 Download Aplikasi (.APK)
               </a>
+              <DemoConsultButton className="inline-flex items-center gap-2 rounded-full border border-white/30 bg-white/10 px-5 py-3 text-sm font-semibold text-white hover:bg-white/20 transition-colors cursor-pointer" />
             </div>
           </div>
         </section>

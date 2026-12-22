@@ -31,6 +31,7 @@ import type { Facility, Property } from "@/types/database";
 import type { AdBannerItem, PromoConfig, RunningTextConfig } from "@/lib/promo-defaults";
 import { KostCard } from "./kost-card";
 import { PromoAdCarousel } from "./promo-ad-carousel";
+import { DemoConsultButton } from "./demo-consult-modal";
 import { BrandLogo } from "@/components/ui/brand-logo";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
@@ -1015,6 +1016,7 @@ export function MarketplaceClient({
               >
                 Masuk Panel Mitra
               </Link>
+              <DemoConsultButton />
             </div>
           </div>
 

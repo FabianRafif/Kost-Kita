@@ -3,54 +3,12 @@ import crypto from "crypto";
 import { getCurrentUserContext, isAdminRole } from "@/lib/auth/session";
 import { execute, query } from "@/lib/db/mysql";
 import { logAuditEvent } from "@/lib/audit";
+import {
+  ensureProspectsTable,
+  VALID_PROSPECT_STATUSES,
+} from "@/lib/prospects";
 
-const VALID_STATUSES = [
-  "belum_dihubungi",
-  "sudah_ditawari",
-  "uji_coba",
-  "berlangganan",
-  "ditolak",
-] as const;
-
-let tableEnsured = false;
-
-async function ensureProspectsTable() {
-  if (tableEnsured) return;
-  if (process.env.DATABASE_URL) {
-    await execute(`
-      CREATE TABLE IF NOT EXISTS mitra_prospects (
-        id UUID PRIMARY KEY,
-        kost_name VARCHAR(180) NOT NULL,
-        city VARCHAR(120) NOT NULL DEFAULT '',
-        address TEXT NOT NULL DEFAULT '',
-        whatsapp_number VARCHAR(40) NOT NULL DEFAULT '',
-        google_maps_url TEXT NOT NULL DEFAULT '',
-        status VARCHAR(30) NOT NULL DEFAULT 'belum_dihubungi',
-        notes TEXT NOT NULL DEFAULT '',
-        created_by UUID NULL,
-        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      )
-    `);
-  } else {
-    await execute(`
-      CREATE TABLE IF NOT EXISTS mitra_prospects (
-        id CHAR(36) PRIMARY KEY,
-        kost_name VARCHAR(180) NOT NULL,
-        city VARCHAR(120) NOT NULL DEFAULT '',
-        address TEXT NOT NULL,
-        whatsapp_number VARCHAR(40) NOT NULL DEFAULT '',
-        google_maps_url TEXT NOT NULL,
-        status VARCHAR(30) NOT NULL DEFAULT 'belum_dihubungi',
-        notes TEXT NOT NULL,
-        created_by CHAR(36) NULL,
-        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-      ) ENGINE=InnoDB
-    `);
-  }
-  tableEnsured = true;
-}
+const VALID_STATUSES = VALID_PROSPECT_STATUSES;
 
 export async function GET() {
   const ctx = await getCurrentUserContext();

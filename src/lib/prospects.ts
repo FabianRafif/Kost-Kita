@@ -1,11 +1,52 @@
 import { execute, query } from "@/lib/db/mysql";
+import { normalizeWaDigits } from "./prospects-csv";
 
-function normalizeWaDigits(raw: string | null | undefined): string {
-  const digits = String(raw ?? "").replace(/\D/g, "");
-  if (!digits) return "";
-  if (digits.startsWith("62")) return digits.slice(2);
-  if (digits.startsWith("0")) return digits.slice(1);
-  return digits;
+export {
+  VALID_PROSPECT_STATUSES,
+  normalizeWaDigits,
+  parseProspectCsv,
+  type ParsedProspectRow,
+  type ProspectStatusValue,
+} from "./prospects-csv";
+
+let tableEnsured = false;
+
+export async function ensureProspectsTable(): Promise<void> {
+  if (tableEnsured) return;
+  if (process.env.DATABASE_URL) {
+    await execute(`
+      CREATE TABLE IF NOT EXISTS mitra_prospects (
+        id UUID PRIMARY KEY,
+        kost_name VARCHAR(180) NOT NULL,
+        city VARCHAR(120) NOT NULL DEFAULT '',
+        address TEXT NOT NULL DEFAULT '',
+        whatsapp_number VARCHAR(40) NOT NULL DEFAULT '',
+        google_maps_url TEXT NOT NULL DEFAULT '',
+        status VARCHAR(30) NOT NULL DEFAULT 'belum_dihubungi',
+        notes TEXT NOT NULL DEFAULT '',
+        created_by UUID NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `);
+  } else {
+    await execute(`
+      CREATE TABLE IF NOT EXISTS mitra_prospects (
+        id CHAR(36) PRIMARY KEY,
+        kost_name VARCHAR(180) NOT NULL,
+        city VARCHAR(120) NOT NULL DEFAULT '',
+        address TEXT NOT NULL,
+        whatsapp_number VARCHAR(40) NOT NULL DEFAULT '',
+        google_maps_url TEXT NOT NULL,
+        status VARCHAR(30) NOT NULL DEFAULT 'belum_dihubungi',
+        notes TEXT NOT NULL,
+        created_by CHAR(36) NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+      ) ENGINE=InnoDB
+    `);
+  }
+  tableEnsured = true;
 }
 
 /**
