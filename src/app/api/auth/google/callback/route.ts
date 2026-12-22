@@ -1,23 +1,12 @@
 import { NextResponse } from "next/server";
-import { SignJWT, jwtVerify } from "jose";
-import bcrypt from "bcryptjs";
-import crypto from "crypto";
-import { queryOne, withTransaction } from "@/lib/db/mysql";
-import { SESSION_COOKIE_NAME, signSessionToken } from "@/lib/auth/jwt";
-import { slugify } from "@/lib/utils";
-import type { AppRole } from "@/types/database";
-import type { RowDataPacket } from "mysql2/promise";
-
-function getJwtSecret(): Uint8Array {
-  const secret =
-    process.env.JWT_SECRET ?? "kostkita-local-dev-secret-change-in-production-32chars";
-  return new TextEncoder().encode(secret);
-}
-
-function sanitizeNext(raw: unknown): string {
-  if (typeof raw !== "string" || !raw.startsWith("/") || raw.startsWith("//")) return "/";
-  return raw;
-}
+import { jwtVerify } from "jose";
+import { SESSION_COOKIE_NAME } from "@/lib/auth/jwt";
+import {
+  createAppHandoffToken,
+  getGoogleAuthJwtSecret,
+  resolveGoogleUserAndSession,
+  sanitizeNextPath,
+} from "@/lib/auth/google-oauth";
 
 export async function GET(req: Request) {
   const { searchParams, origin } = new URL(req.url);
@@ -33,8 +22,8 @@ export async function GET(req: Request) {
   let signupRole: "public" | "mitra" = "public";
   let mode: "login" | "register" = "login";
   try {
-    const { payload } = await jwtVerify(stateParam, getJwtSecret());
-    nextPath = sanitizeNext(payload.next);
+    const { payload } = await jwtVerify(stateParam, getGoogleAuthJwtSecret());
+    nextPath = sanitizeNextPath(payload.next);
     fromApp = Boolean(payload.app);
     signupRole = payload.signupRole === "mitra" ? "mitra" : "public";
     mode = payload.mode === "register" ? "register" : "login";
@@ -81,127 +70,25 @@ export async function GET(req: Request) {
     }
     const fullName = userInfo.name?.trim() || email.split("@")[0];
 
-    let user = await queryOne<{ id: string; email: string }>(
-      "SELECT id, email FROM users WHERE email = ? LIMIT 1",
-      [email]
-    );
-
-    if (!user) {
-      if (mode !== "register" && email !== "rafifazmi466@gmail.com") {
-        return NextResponse.redirect(new URL("/login?error=account_not_registered", origin));
-      }
-
-      const newUserId = crypto.randomUUID();
-      const randomPassHash = await bcrypt.hash(crypto.randomBytes(24).toString("hex"), 10);
-
-      await withTransaction(async (conn) => {
-        await conn.execute(
-          "INSERT INTO users (id, email, password_hash) VALUES (?, ?, ?)",
-          [newUserId, email, randomPassHash]
-        );
-        await conn.execute(
-          "INSERT INTO profiles (id, full_name, email, phone, city) VALUES (?, ?, ?, '', '')",
-          [newUserId, fullName, email]
-        );
-        await conn.execute(
-          "INSERT INTO user_roles (id, user_id, role) VALUES (?, ?, 'public')",
-          [crypto.randomUUID(), newUserId]
-        );
-      });
-      user = { id: newUserId, email };
-    }
-
-    const roleRow = await queryOne<{ role: AppRole }>(
-      "SELECT role FROM user_roles WHERE user_id = ? LIMIT 1",
-      [user.id]
-    );
-    let role: AppRole = roleRow?.role ?? "public";
-
-    if (email === "rafifazmi466@gmail.com" && role !== "super_admin") {
-      role = "super_admin";
-      await withTransaction(async (conn) => {
-        if (roleRow) {
-          await conn.execute("UPDATE user_roles SET role = 'super_admin' WHERE user_id = ?", [
-            user!.id,
-          ]);
-        } else {
-          await conn.execute(
-            "INSERT INTO user_roles (id, user_id, role) VALUES (?, ?, 'super_admin')",
-            [crypto.randomUUID(), user!.id]
-          );
-        }
-      });
-    } else if (signupRole === "mitra" && role === "public") {
-      role = "mitra";
-      await withTransaction(async (conn) => {
-        if (roleRow) {
-          await conn.execute("UPDATE user_roles SET role = 'mitra' WHERE user_id = ?", [
-            user!.id,
-          ]);
-        } else {
-          await conn.execute(
-            "INSERT INTO user_roles (id, user_id, role) VALUES (?, ?, 'mitra')",
-            [crypto.randomUUID(), user!.id]
-          );
-        }
-
-        const [existingOwners] = await conn.query<RowDataPacket[]>(
-          "SELECT id FROM owners WHERE user_id = ? LIMIT 1",
-          [user!.id]
-        );
-        if (existingOwners.length === 0) {
-          const ownerId = crypto.randomUUID();
-          const bizName = `Kos ${fullName}`;
-          await conn.execute(
-            "INSERT INTO owners (id, user_id, business_name, whatsapp_number, city, status) VALUES (?, ?, ?, '', '', 'active')",
-            [ownerId, user!.id, bizName]
-          );
-          const baseSlug = slugify(bizName) || `mitra-${user!.id.slice(0, 6)}`;
-          const uniqueSlug = `${baseSlug}-${Math.random().toString(36).slice(2, 6)}`;
-          await conn.execute(
-            "INSERT INTO property_brands (id, owner_id, slug, brand_name, whatsapp_number, city, primary_color, is_published) VALUES (?, ?, ?, ?, '', '', '#18181B', 1)",
-            [crypto.randomUUID(), ownerId, uniqueSlug, bizName]
-          );
-
-          const [pkgRows] = await conn.query<RowDataPacket[]>(
-            "SELECT id FROM packages WHERE is_active = 1 ORDER BY max_rooms DESC, monthly_price DESC LIMIT 1"
-          );
-          const trialPkgId = pkgRows[0]?.id as string | undefined;
-          if (trialPkgId) {
-            const subId = crypto.randomUUID();
-            const startDate = new Date();
-            const endDate = new Date(startDate.getTime() + 30 * 24 * 60 * 60 * 1000);
-            await conn.execute(
-              `INSERT INTO subscriptions (id, owner_id, package_id, billing_cycle, start_date, end_date, subscription_status, payment_status)
-               VALUES (?, ?, ?, 'monthly', ?, ?, 'active', 'trial')`,
-              [subId, ownerId, trialPkgId, startDate, endDate]
-            );
-            await conn.execute(
-              `INSERT INTO subscription_history (id, subscription_id, owner_id, previous_package_id, new_package_id, action, notes)
-               VALUES (?, ?, ?, NULL, ?, 'trial_activated', 'Gratis 1 bulan uji coba semua fitur')`,
-              [crypto.randomUUID(), subId, ownerId, trialPkgId]
-            );
-          }
-        }
-      });
-    }
-
-    const sessionToken = await signSessionToken({
-      userId: user.id,
-      email: user.email,
-      role,
+    const resolution = await resolveGoogleUserAndSession({
+      email,
+      fullName,
+      mode,
+      signupRole,
     });
 
+    if (!resolution.ok) {
+      return NextResponse.redirect(new URL("/login?error=account_not_registered", origin));
+    }
+
+    const { sessionToken, role } = resolution;
+
     if (fromApp) {
-      const handoffToken = await new SignJWT({
+      const handoffToken = await createAppHandoffToken({
         sessionToken,
-        next: nextPath,
+        nextPath,
         role,
-      })
-        .setProtectedHeader({ alg: "HS256" })
-        .setIssuedAt()
-        .setExpirationTime("2m")
-        .sign(getJwtSecret());
+      });
 
       const deepLink = `kostkita://auth?token=${encodeURIComponent(handoffToken)}&next=${encodeURIComponent(nextPath)}`;
       const intentLink = `intent://auth?token=${encodeURIComponent(handoffToken)}&next=${encodeURIComponent(nextPath)}#Intent;scheme=kostkita;package=id.kostkita.app;end`;
