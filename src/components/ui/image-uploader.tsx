@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Upload, Star, Trash2, GripVertical, Loader2, Image as ImageIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { KtpCropModal } from "@/components/ui/ktp-crop-modal";
 
 export interface UploadedImageItem {
   id: string;
@@ -76,11 +77,73 @@ export function ImageUploader({
   const [uploading, setUploading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [dragIndex, setDragIndex] = React.useState<number | null>(null);
+  const [pendingKtpFile, setPendingKtpFile] = React.useState<File | null>(null);
   const inputRef = React.useRef<HTMLInputElement>(null);
+
+  const uploadSingleBlob = async (blob: Blob, fileName: string) => {
+    const ext = blob.type === "image/webp" ? "webp" : fileName.split(".").pop() ?? "jpg";
+    const formData = new FormData();
+    formData.append("file", new File([blob], `upload.${ext}`, { type: blob.type || "image/webp" }));
+    formData.append("bucket", bucket);
+    formData.append("folderPrefix", folderPrefix);
+
+    const res = await fetch("/api/upload", {
+      method: "POST",
+      body: formData,
+    });
+    const data = await res.json();
+
+    if (!res.ok) {
+      throw new Error(data.error ?? "Upload error");
+    }
+
+    return {
+      id: crypto.randomUUID(),
+      image_url: data.image_url as string,
+      storage_path: data.storage_path as string,
+      file_size_bytes: (data.file_size_bytes as number | undefined) ?? blob.size,
+      is_primary: images.length === 0,
+      sort_order: images.length,
+    } satisfies UploadedImageItem;
+  };
+
+  const handleConfirmKtpCrop = async (croppedBlob: Blob) => {
+    const sourceName = pendingKtpFile?.name ?? "ktp.webp";
+    setPendingKtpFile(null);
+    setUploading(true);
+    setError(null);
+    try {
+      const item = await uploadSingleBlob(croppedBlob, sourceName);
+      onChange([item]);
+    } catch (err) {
+      setError(`Gagal mengunggah KTP: ${err instanceof Error ? err.message : "Upload error"}`);
+    } finally {
+      setUploading(false);
+      if (inputRef.current) inputRef.current.value = "";
+    }
+  };
 
   const handleFiles = async (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) return;
     setError(null);
+
+    if (bucket === "ktp-private") {
+      const file = fileList[0];
+      if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+        setError(`File "${file.name}" ditolak. Gunakan JPG, PNG, atau WebP.`);
+        if (inputRef.current) inputRef.current.value = "";
+        return;
+      }
+      if (file.size > maxSizeMB * 1024 * 1024) {
+        setError(`File "${file.name}" melebihi batas ${maxSizeMB}MB.`);
+        if (inputRef.current) inputRef.current.value = "";
+        return;
+      }
+      setPendingKtpFile(file);
+      if (inputRef.current) inputRef.current.value = "";
+      return;
+    }
+
     setUploading(true);
 
     try {
@@ -98,31 +161,16 @@ export function ImageUploader({
         }
 
         const compressed = await compressImageToWebP(file);
-        const ext = compressed.type === "image/webp" ? "webp" : file.name.split(".").pop() ?? "jpg";
-        const formData = new FormData();
-        formData.append("file", new File([compressed], `upload.${ext}`, { type: compressed.type || "image/webp" }));
-        formData.append("bucket", bucket);
-        formData.append("folderPrefix", folderPrefix);
-
-        const res = await fetch("/api/upload", {
-          method: "POST",
-          body: formData,
-        });
-        const data = await res.json();
-
-        if (!res.ok) {
-          setError(`Gagal mengunggah ${file.name}: ${data.error ?? "Upload error"}`);
-          continue;
+        try {
+          const item = await uploadSingleBlob(compressed, file.name);
+          uploaded.push({
+            ...item,
+            is_primary: images.length === 0 && uploaded.length === 0,
+            sort_order: images.length + uploaded.length,
+          });
+        } catch (err) {
+          setError(`Gagal mengunggah ${file.name}: ${err instanceof Error ? err.message : "Upload error"}`);
         }
-
-        uploaded.push({
-          id: crypto.randomUUID(),
-          image_url: data.image_url,
-          storage_path: data.storage_path,
-          file_size_bytes: data.file_size_bytes ?? compressed.size,
-          is_primary: images.length === 0 && uploaded.length === 0,
-          sort_order: images.length + uploaded.length,
-        });
       }
 
       if (uploaded.length > 0) {
@@ -261,6 +309,12 @@ export function ImageUploader({
           <span>Belum ada foto yang diunggah</span>
         </div>
       )}
+
+      <KtpCropModal
+        file={pendingKtpFile}
+        onCancel={() => setPendingKtpFile(null)}
+        onConfirm={(blob) => void handleConfirmKtpCrop(blob)}
+      />
     </div>
   );
 }
