@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import crypto from "crypto";
 import { getCurrentUserContext } from "@/lib/auth/session";
-import { withTransaction } from "@/lib/db/mysql";
+import { queryOne, withTransaction } from "@/lib/db/mysql";
 import { verifyPaymentSchema } from "@/lib/validation/schemas";
 import { emitRealtimeEvent } from "@/lib/realtime/events";
+import { syncMitraProspectStatus } from "@/lib/prospects";
 import type { RowDataPacket } from "mysql2/promise";
 
 export async function POST(req: Request) {
@@ -172,6 +173,20 @@ export async function POST(req: Request) {
         );
       }
     });
+
+    if (decision === "approved" && targetOwnerId) {
+      const ownerInfo = await queryOne<{ whatsapp_number: string; business_name: string }>(
+        "SELECT whatsapp_number, business_name FROM owners WHERE id = ? LIMIT 1",
+        [targetOwnerId]
+      );
+      if (ownerInfo) {
+        await syncMitraProspectStatus({
+          whatsappNumber: ownerInfo.whatsapp_number,
+          businessName: ownerInfo.business_name,
+          nextStatus: "berlangganan",
+        });
+      }
+    }
 
     // Broadcast live realtime updates!
     emitRealtimeEvent("payments", { entityId: payment_id, ownerId: targetOwnerId });

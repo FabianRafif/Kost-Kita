@@ -3,6 +3,7 @@ import crypto from "crypto";
 import { getCurrentUserContext, isAdminRole } from "@/lib/auth/session";
 import { execute, query, queryOne, withTransaction } from "@/lib/db/mysql";
 import { logAuditEvent } from "@/lib/audit";
+import { syncMitraProspectStatus } from "@/lib/prospects";
 import type { Package } from "@/types/database";
 
 export async function GET() {
@@ -105,6 +106,18 @@ export async function PATCH(req: Request) {
       metadata: { businessName, city, address },
     });
 
+    const ownerInfo = await queryOne<{ whatsapp_number: string; business_name: string }>(
+      "SELECT whatsapp_number, business_name FROM owners WHERE id = ? LIMIT 1",
+      [ownerId]
+    );
+    if (ownerInfo) {
+      await syncMitraProspectStatus({
+        whatsappNumber: ownerInfo.whatsapp_number,
+        businessName: ownerInfo.business_name,
+        nextStatus: "berlangganan",
+      });
+    }
+
     return NextResponse.json({ ok: true });
   }
 
@@ -146,6 +159,18 @@ export async function PATCH(req: Request) {
       entityId: ownerId,
       metadata: { packageId, billingCycle },
     });
+
+    const ownerInfo = await queryOne<{ whatsapp_number: string; business_name: string }>(
+      "SELECT whatsapp_number, business_name FROM owners WHERE id = ? LIMIT 1",
+      [ownerId]
+    );
+    if (ownerInfo) {
+      await syncMitraProspectStatus({
+        whatsappNumber: ownerInfo.whatsapp_number,
+        businessName: ownerInfo.business_name,
+        nextStatus: "berlangganan",
+      });
+    }
 
     return NextResponse.json({ ok: true });
   }

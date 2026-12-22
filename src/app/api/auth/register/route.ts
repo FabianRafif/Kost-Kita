@@ -6,6 +6,7 @@ import { SESSION_COOKIE_NAME, signSessionToken } from "@/lib/auth/jwt";
 import { registerSchema } from "@/lib/validation/schemas";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { slugify } from "@/lib/utils";
+import { syncMitraProspectStatus } from "@/lib/prospects";
 import type { RowDataPacket } from "mysql2/promise";
 
 export async function POST(req: Request) {
@@ -112,6 +113,14 @@ export async function POST(req: Request) {
         }
       }
     });
+
+    if (safeRole === "mitra") {
+      await syncMitraProspectStatus({
+        whatsappNumber,
+        businessName: businessName?.trim() || `Kos ${fullName}`,
+        nextStatus: "uji_coba",
+      });
+    }
 
     const token = await signSessionToken({ userId, email, role: safeRole });
     const res = NextResponse.json({ ok: true, role: safeRole }, { status: 201 });
