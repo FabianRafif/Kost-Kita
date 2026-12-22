@@ -3,6 +3,7 @@ import { normalizeWaDigits } from "./prospects-csv";
 
 export {
   VALID_PROSPECT_STATUSES,
+  buildGoogleMapsSearchUrl,
   normalizeWaDigits,
   parseProspectCsv,
   type ParsedProspectRow,

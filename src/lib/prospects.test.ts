@@ -75,5 +75,13 @@ describe("parseProspectExcelBuffer", () => {
     const rows = parseProspectCsv(csv);
     expect(rows).toHaveLength(1);
     expect(rows[0].whatsapp_number).toBe("0812-6294-3812");
+    expect(rows[0].google_maps_url).toContain("https://www.google.com/maps/search/?api=1&query=");
+  });
+
+  it("extracts phone number from unmapped columns as fallback", () => {
+    const csv = "Nama Kos,Alamat,Info Tambahan\nTW Kost Dumai,Jl. Ali Akbar,+62 812-3456-7890\n";
+    const rows = parseProspectCsv(csv);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].whatsapp_number).toBe("+62 812-3456-7890");
   });
 });

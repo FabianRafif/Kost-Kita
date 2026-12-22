@@ -14,6 +14,7 @@ import {
   UserPlus,
 } from "lucide-react";
 import {
+  buildGoogleMapsSearchUrl,
   parseProspectCsv,
   parseProspectExcelBuffer,
   type ParsedProspectRow,
@@ -80,7 +81,7 @@ export default function AdminProspekPage() {
   const [waTemplate, setWaTemplate] = React.useState<"penawaran" | "followup" | "paket">("penawaran");
 
   const load = React.useCallback(async () => {
-    const res = await fetch("/api/admin/prospects");
+    const res = await fetch("/api/admin/prospects", { cache: "no-store" });
     if (!res.ok) return;
     const data = await res.json();
     setProspects(data.prospects ?? []);
@@ -89,6 +90,13 @@ export default function AdminProspekPage() {
 
   React.useEffect(() => {
     void load();
+    const interval = setInterval(() => void load(), 15000);
+    const onFocus = () => void load();
+    window.addEventListener("focus", onFocus);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("focus", onFocus);
+    };
   }, [load]);
 
   const openCreate = () => {
@@ -283,7 +291,7 @@ export default function AdminProspekPage() {
       setImportOpen(false);
       setParsedRows([]);
       setImportFileName("");
-      void load();
+      await load();
     } finally {
       setImporting(false);
     }
@@ -437,16 +445,18 @@ export default function AdminProspekPage() {
                 </select>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  {p.google_maps_url && (
-                    <a
-                      href={p.google_maps_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-xs font-semibold text-zinc-600 hover:underline"
-                    >
-                      Maps
-                    </a>
-                  )}
+                  <a
+                    href={
+                      p.google_maps_url ||
+                      buildGoogleMapsSearchUrl(p.kost_name, p.address, p.city)
+                    }
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 rounded-xl border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50"
+                  >
+                    <MapPin className="h-3.5 w-3.5 text-blue-600" />
+                    Google Maps
+                  </a>
                   {p.whatsapp_number ? (
                     <button
                       type="button"

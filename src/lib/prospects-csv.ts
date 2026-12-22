@@ -20,6 +20,19 @@ export interface ParsedProspectRow {
   status: ProspectStatusValue;
 }
 
+export function buildGoogleMapsSearchUrl(
+  kostName: string,
+  address?: string | null,
+  city?: string | null
+): string {
+  const q = [kostName, address, city]
+    .map((v) => String(v ?? "").trim())
+    .filter(Boolean)
+    .join(", ");
+  if (!q) return "";
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
+}
+
 export function normalizeWaDigits(raw: string | null | undefined): string {
   const digits = String(raw ?? "").replace(/\D/g, "");
   if (!digits) return "";
@@ -95,6 +108,7 @@ function mapHeaderField(norm: string): keyof ParsedProspectRow | null {
       "wa",
       "no_wa",
       "nomor_wa",
+      "wa_number",
       "telepon",
       "no_telepon",
       "nomor_telepon",
@@ -110,13 +124,19 @@ function mapHeaderField(norm: string): keyof ParsedProspectRow | null {
       "phone_number",
       "telephone",
       "mobile",
+      "cell",
       "kontak",
       "contact",
+      "nomor",
+      "no",
+      "call",
+      "tel",
     ].includes(norm) ||
     norm.includes("whatsapp") ||
     norm.includes("telepon") ||
     norm.includes("phone") ||
-    norm.includes("telp")
+    norm.includes("telp") ||
+    norm.includes("hp")
   ) {
     return "whatsapp_number";
   }
@@ -129,9 +149,13 @@ function mapHeaderField(norm: string): keyof ParsedProspectRow | null {
       "url_maps",
       "gmaps",
       "link_gmaps",
+      "place_url",
+      "maps_url",
+      "href",
       "url",
       "link",
-    ].includes(norm)
+    ].includes(norm) ||
+    norm.includes("maps")
   ) {
     return "google_maps_url";
   }
@@ -163,6 +187,21 @@ export function parseProspectCsv(csvText: string): ParsedProspectRow[] {
   );
 }
 
+function cleanScraperCell(val: string): string {
+  return val.replace(/^[➕📍📞☎•\s]+/, "").trim();
+}
+
+function extractPhoneCandidate(val: string): string {
+  const match = val.match(/(?:\+?62|0)[\d\s\-().]{7,18}\d/);
+  return match ? match[0].trim() : "";
+}
+
+function isGoogleMapsUrl(val: string): boolean {
+  return /^https?:\/\/(?:www\.)?(?:google\.[^/]+\/maps|maps\.google\.|goo\.gl\/maps|maps\.app\.goo\.gl)/i.test(
+    val.trim()
+  );
+}
+
 function mapSpreadsheetMatrix(matrix: unknown[][]): ParsedProspectRow[] {
   if (matrix.length < 2) return [];
 
@@ -186,10 +225,16 @@ function mapSpreadsheetMatrix(matrix: unknown[][]): ParsedProspectRow[] {
       status: "belum_dihubungi",
     };
 
+    const unmappedValues: string[] = [];
+
     for (let c = 0; c < fieldMap.length; c += 1) {
       const key = fieldMap[c];
-      if (!key) continue;
-      const val = String(cells[c] ?? "").trim();
+      const rawVal = String(cells[c] ?? "").trim();
+      if (!key) {
+        if (rawVal) unmappedValues.push(rawVal);
+        continue;
+      }
+      const val = cleanScraperCell(rawVal);
       if (key === "status") {
         const lower = val.toLowerCase().replace(/\s+/g, "_");
         if ((VALID_PROSPECT_STATUSES as readonly string[]).includes(lower)) {
@@ -200,7 +245,29 @@ function mapSpreadsheetMatrix(matrix: unknown[][]): ParsedProspectRow[] {
       }
     }
 
+    if (!row.whatsapp_number) {
+      for (const candidate of unmappedValues) {
+        const phone = extractPhoneCandidate(candidate);
+        if (phone) {
+          row.whatsapp_number = phone;
+          break;
+        }
+      }
+    }
+
+    if (!row.google_maps_url) {
+      for (const candidate of unmappedValues) {
+        if (isGoogleMapsUrl(candidate)) {
+          row.google_maps_url = candidate.trim();
+          break;
+        }
+      }
+    }
+
     if (row.kost_name) {
+      if (!row.google_maps_url) {
+        row.google_maps_url = buildGoogleMapsSearchUrl(row.kost_name, row.address, row.city);
+      }
       rows.push(row);
     }
   }

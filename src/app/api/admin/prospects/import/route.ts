@@ -4,6 +4,7 @@ import { getCurrentUserContext, isAdminRole } from "@/lib/auth/session";
 import { execute, query } from "@/lib/db/mysql";
 import { logAuditEvent } from "@/lib/audit";
 import {
+  buildGoogleMapsSearchUrl,
   ensureProspectsTable,
   normalizeWaDigits,
   VALID_PROSPECT_STATUSES,
@@ -77,7 +78,9 @@ export async function POST(req: Request) {
     const waKey = normalizeWaDigits(waRaw);
     const cityVal = String(item.city ?? "").trim().slice(0, 120);
     const addrVal = String(item.address ?? "").trim();
-    const mapsVal = String(item.google_maps_url ?? "").trim();
+    const mapsVal =
+      String(item.google_maps_url ?? "").trim() ||
+      buildGoogleMapsSearchUrl(kostName, addrVal, cityVal);
 
     const matched =
       existingByName.get(nameKey) ??

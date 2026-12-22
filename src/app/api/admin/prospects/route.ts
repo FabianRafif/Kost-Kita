@@ -4,6 +4,7 @@ import { getCurrentUserContext, isAdminRole } from "@/lib/auth/session";
 import { execute, query } from "@/lib/db/mysql";
 import { logAuditEvent } from "@/lib/audit";
 import {
+  buildGoogleMapsSearchUrl,
   ensureProspectsTable,
   VALID_PROSPECT_STATUSES,
 } from "@/lib/prospects";
@@ -49,16 +50,22 @@ export async function POST(req: Request) {
   const status = VALID_STATUSES.includes(body.status) ? body.status : "belum_dihubungi";
   const id = crypto.randomUUID();
 
+  const cityVal = String(body.city ?? "").trim();
+  const addressVal = String(body.address ?? "").trim();
+  const mapsUrlVal =
+    String(body.google_maps_url ?? "").trim() ||
+    buildGoogleMapsSearchUrl(kostName, addressVal, cityVal);
+
   await execute(
     `INSERT INTO mitra_prospects (id, kost_name, city, address, whatsapp_number, google_maps_url, status, notes, created_by)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       kostName,
-      String(body.city ?? "").trim(),
-      String(body.address ?? "").trim(),
+      cityVal,
+      addressVal,
       String(body.whatsapp_number ?? "").trim(),
-      String(body.google_maps_url ?? "").trim(),
+      mapsUrlVal,
       status,
       String(body.notes ?? "").trim(),
       ctx.userId,
