@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import Image from "next/image";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import {
   Search,
@@ -21,6 +22,8 @@ import {
   Megaphone,
   Tag,
   LocateFixed,
+  Map as MapIcon,
+  LayoutGrid,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { clearOptimisticFavorite, recordOptimisticFavorite } from "@/lib/favorites-sync";
@@ -34,6 +37,18 @@ import { Modal } from "@/components/ui/modal";
 import { Input, Select } from "@/components/ui/input";
 import { EmptyState } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
+
+const MarketplaceMap = dynamic(
+  () => import("./marketplace-map").then((m) => m.MarketplaceMap),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-[380px] sm:h-[460px] w-full rounded-3xl border border-slate-200 bg-slate-50 flex items-center justify-center text-xs text-slate-500">
+        Memuat peta interaktif...
+      </div>
+    ),
+  }
+);
 
 const CATEGORIES = [
   { key: "all", label: "Semua Kos" },
@@ -90,6 +105,7 @@ export function MarketplaceClient({
   const [paymentScheme, setPaymentScheme] = React.useState("");
   const [selectedFacilityIds, setSelectedFacilityIds] = React.useState<string[]>([]);
   const [filterOpen, setFilterOpen] = React.useState(false);
+  const [viewMode, setViewMode] = React.useState<"grid" | "map">("grid");
   const [runningText, setRunningText] = React.useState<RunningTextConfig | null>(initialRunningText);
   const [promo, setPromo] = React.useState<PromoConfig | null>(initialPromo);
   const [adBanners, setAdBanners] = React.useState<AdBannerItem[]>(initialAdBanners);
@@ -774,17 +790,46 @@ export function MarketplaceClient({
         <div className="space-y-12">
           {/* Rekomendasi Kos */}
           <section className="space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
                 <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-50 text-[#0F5BFF]">
                   <Award className="h-4 w-4" />
                 </span>
                 <h2 className="text-lg font-extrabold text-slate-900">Rekomendasi Kos</h2>
               </div>
-              <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-[#0F5BFF]">
-                {filtered.length} properti ditemukan
-              </span>
+              <div className="flex items-center gap-2">
+                <div className="inline-flex rounded-full border border-slate-200 bg-slate-50 p-0.5 text-xs font-semibold">
+                  <button
+                    type="button"
+                    onClick={() => setViewMode("grid")}
+                    className={cn(
+                      "inline-flex items-center gap-1 rounded-full px-3 py-1 transition-colors cursor-pointer",
+                      viewMode === "grid" ? "bg-[#0F5BFF] text-white" : "text-slate-600 hover:text-slate-900"
+                    )}
+                  >
+                    <LayoutGrid className="h-3.5 w-3.5" />
+                    Daftar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode("map")}
+                    className={cn(
+                      "inline-flex items-center gap-1 rounded-full px-3 py-1 transition-colors cursor-pointer",
+                      viewMode === "map" ? "bg-[#0F5BFF] text-white" : "text-slate-600 hover:text-slate-900"
+                    )}
+                  >
+                    <MapIcon className="h-3.5 w-3.5" />
+                    Peta
+                  </button>
+                </div>
+                <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-[#0F5BFF]">
+                  {filtered.length} properti
+                </span>
+              </div>
             </div>
+            {viewMode === "map" ? (
+              <MarketplaceMap properties={filtered} />
+            ) : (
             <div
               className={cn(
                 "grid grid-cols-1 sm:grid-cols-2 gap-5",
@@ -807,6 +852,7 @@ export function MarketplaceClient({
                 />
               ))}
             </div>
+            )}
           </section>
 
           {/* Daftar Kos Terbaru */}
@@ -1026,8 +1072,8 @@ export function MarketplaceClient({
               <Link href="/privasi" className="hover:text-[#0F5BFF]">Kebijakan Privasi</Link>
               <Link href="/syarat" className="hover:text-[#0F5BFF]">Syarat &amp; Ketentuan</Link>
               <a
-                href="/downloads/KostKita-v1.1.1.apk"
-                download="KostKita-v1.1.1.apk"
+                href="/downloads/KostKita-v1.2.0.apk"
+                download="KostKita-v1.2.0.apk"
                 className="text-[#0F5BFF] hover:underline font-semibold"
               >
                 Download Aplikasi (.APK)

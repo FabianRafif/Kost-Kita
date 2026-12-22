@@ -62,8 +62,8 @@ export default async function GabungMitraPage() {
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <a
-                href="/downloads/KostKita-v1.1.1.apk"
-                download="KostKita-v1.1.1.apk"
+                href="/downloads/KostKita-v1.2.0.apk"
+                download="KostKita-v1.2.0.apk"
                 className="inline-flex items-center gap-2 rounded-full border border-white/30 bg-white/10 px-5 py-3 text-sm font-semibold text-white hover:bg-white/20 transition-colors"
               >
                 Download Aplikasi (.APK)

@@ -3,6 +3,7 @@ import { mkdir, writeFile } from "fs/promises";
 import crypto from "crypto";
 import path from "path";
 import { getCurrentUserContext } from "@/lib/auth/session";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 const ALLOWED_BUCKETS = ["kost-media", "brand-assets", "payment-proofs", "platform-assets", "ktp-private"] as const;
 const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
@@ -15,6 +16,15 @@ export async function POST(req: Request) {
     const ctx = await getCurrentUserContext();
     if (!ctx) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const ip = getClientIp(req);
+    const rl = await checkRateLimit(`upload:${ctx.userId}:${ip}`, 25, 60_000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: `Terlalu banyak unggahan. Coba lagi dalam ${rl.retryAfterSec} detik.` },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } }
+      );
     }
 
     const formData = await req.formData();

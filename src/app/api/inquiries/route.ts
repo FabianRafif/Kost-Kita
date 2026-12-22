@@ -4,9 +4,19 @@ import { getCurrentUserContext } from "@/lib/auth/session";
 import { execute, queryOne } from "@/lib/db/mysql";
 import { inquirySchema } from "@/lib/validation/schemas";
 import { emitRealtimeEvent } from "@/lib/realtime/events";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 export async function POST(req: Request) {
   try {
+    const ip = getClientIp(req);
+    const rl = await checkRateLimit(`inquiry:${ip}`, 10, 60_000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: `Terlalu banyak permintaan. Coba lagi dalam ${rl.retryAfterSec} detik.` },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } }
+      );
+    }
+
     const body = await req.json();
     const parsed = inquirySchema.safeParse(body);
     if (!parsed.success) {

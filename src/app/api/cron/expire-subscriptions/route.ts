@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import crypto from "crypto";
-import { withTransaction } from "@/lib/db/mysql";
+import { query, withTransaction } from "@/lib/db/mysql";
 import { emitRealtimeEvent } from "@/lib/realtime/events";
 import type { RowDataPacket } from "mysql2/promise";
 
-export async function POST(req: Request) {
+async function runSubscriptionCron(req: Request) {
   const secret = process.env.CRON_SECRET;
   const authHeader = req.headers.get("authorization");
 
@@ -14,6 +14,7 @@ export async function POST(req: Request) {
 
   try {
     let expiredCount = 0;
+    let reminderCount = 0;
 
     await withTransaction(async (conn) => {
       const [subs] = await conn.query<RowDataPacket[]>(
@@ -51,14 +52,73 @@ export async function POST(req: Request) {
       }
     });
 
-    if (expiredCount > 0) {
-      emitRealtimeEvent("marketplace");
-      emitRealtimeEvent("subscriptions");
+    // Send H-3 and H-1 reminders for expiring active subscriptions / trials
+    const now = new Date();
+    const threeDaysLater = new Date(now.getTime() + 3 * 86400 * 1000);
+    const expiringSubs = await query<{
+      id: string;
+      owner_id: string;
+      end_date: string;
+      payment_status: string;
+      user_id: string;
+    }>(
+      `SELECT s.id, s.owner_id, s.end_date, s.payment_status, o.user_id
+       FROM subscriptions s
+       JOIN owners o ON o.id = s.owner_id
+       WHERE s.subscription_status = 'active'
+         AND s.end_date >= ?
+         AND s.end_date <= ?`,
+      [now, threeDaysLater]
+    );
+
+    const todayPrefix = now.toISOString().slice(0, 10);
+    for (const s of expiringSubs) {
+      const daysLeft = Math.max(
+        1,
+        Math.ceil((new Date(s.end_date).getTime() - now.getTime()) / 86400_000)
+      );
+      if (daysLeft !== 1 && daysLeft !== 3) continue;
+
+      const title =
+        daysLeft === 1
+          ? "Pengingat: Masa Aktif Berakhir Besok (H-1)"
+          : "Pengingat: Masa Aktif Berakhir 3 Hari Lagi (H-3)";
+
+      const existingNotif = await query<{ id: string }>(
+        "SELECT id FROM notifications WHERE user_id = ? AND title = ? AND created_at >= ? LIMIT 1",
+        [s.user_id, title, todayPrefix]
+      );
+      if (existingNotif.length > 0) continue;
+
+      const label = s.payment_status === "trial" ? "uji coba gratis 1 bulan" : "langganan";
+      const body = `Masa ${label} kamu tinggal ${daysLeft} hari lagi. Segera pilih paket mulai Rp 79.000/bulan agar kos tetap tayang di KostKita.`;
+
+      await withTransaction(async (conn) => {
+        await conn.execute(
+          "INSERT INTO notifications (id, user_id, title, body, type, link) VALUES (?, ?, ?, ?, 'subscription_reminder', '/mitra/langganan')",
+          [crypto.randomUUID(), s.user_id, title, body]
+        );
+      });
+      reminderCount++;
     }
 
-    return NextResponse.json({ ok: true, expiredCount });
+    if (expiredCount > 0 || reminderCount > 0) {
+      emitRealtimeEvent("marketplace");
+      emitRealtimeEvent("subscriptions");
+      emitRealtimeEvent("notifications");
+    }
+
+    return NextResponse.json({ ok: true, expiredCount, reminderCount });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Terjadi kesalahan server";
     return NextResponse.json({ error: message }, { status: 500 });
   }
+}
+
+export async function GET(req: Request) {
+  return runSubscriptionCron(req);
+}
+
+export async function POST(req: Request) {
+  return runSubscriptionCron(req);
 }

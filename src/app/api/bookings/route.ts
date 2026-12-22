@@ -4,6 +4,7 @@ import { getCurrentUserContext } from "@/lib/auth/session";
 import { ensureBookingKtpColumn, execute, query, queryOne, withTransaction } from "@/lib/db/mysql";
 import { emitRealtimeEvent } from "@/lib/realtime/events";
 import { deleteUploadedFileIfOwned } from "@/lib/storage-cleanup";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 export async function GET() {
   const ctx = await getCurrentUserContext();
@@ -39,6 +40,15 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
+    const ip = getClientIp(req);
+    const rl = await checkRateLimit(`booking:${ip}`, 10, 60_000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: `Terlalu banyak pengajuan. Coba lagi dalam ${rl.retryAfterSec} detik.` },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } }
+      );
+    }
+
     const ctx = await getCurrentUserContext();
     const body = await req.json();
 

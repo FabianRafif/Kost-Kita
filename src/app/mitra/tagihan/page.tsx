@@ -12,8 +12,9 @@ import {
   Trash2,
   Landmark,
   Receipt,
+  MessageCircle,
 } from "lucide-react";
-import { formatRupiah, formatDateID } from "@/lib/utils";
+import { buildWhatsAppUrl, formatRupiah, formatDateID } from "@/lib/utils";
 import { downloadRoomQrPdf, downloadRoomBillPdf } from "@/lib/pdf/room-qr-pdf";
 import type { Owner, RoomBill } from "@/types/database";
 import { Button } from "@/components/ui/button";
@@ -371,6 +372,20 @@ export default function MitraTagihanPage() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
+                  {bill.status !== "paid" && bill.tenant_whatsapp && (
+                    <a
+                      href={buildWhatsAppUrl(
+                        bill.tenant_whatsapp,
+                        `Halo ${bill.tenant_name || "Kak"}, pengingat tagihan sewa kamar *${bill.room_name}* (${bill.property_title}) periode *${bill.billing_period}* sebesar *${formatRupiah(bill.amount)}*${bill.due_date ? ` (jatuh tempo ${formatDateID(bill.due_date)})` : ""}.${bill.room_qr_token && typeof window !== "undefined" ? ` Silakan cek & bayar melalui link QR kamar: ${window.location.origin}/tagihan/${bill.room_qr_token}` : ""}`
+                      )}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                    >
+                      <MessageCircle className="h-3.5 w-3.5" />
+                      Kirim WA
+                    </a>
+                  )}
                   {bill.status !== "paid" && (
                     <Button
                       size="sm"
