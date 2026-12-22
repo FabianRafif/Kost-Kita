@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 import { query } from "@/lib/db/mysql";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const baseUrl = "https://kostkitaid-nu.vercel.app";
+  const baseUrl = "https://kostkita.biz.id";
   const staticRoutes: MetadataRoute.Sitemap = [
     { url: `${baseUrl}/`, lastModified: new Date(), changeFrequency: "daily", priority: 1 },
     { url: `${baseUrl}/favorit`, lastModified: new Date(), changeFrequency: "weekly", priority: 0.6 },

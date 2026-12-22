@@ -9,6 +9,6 @@ export default function robots(): MetadataRoute.Robots {
         disallow: ["/admin", "/mitra", "/api/"],
       },
     ],
-    sitemap: "https://kostkitaid-nu.vercel.app/sitemap.xml",
+    sitemap: "https://kostkita.biz.id/sitemap.xml",
   };
 }

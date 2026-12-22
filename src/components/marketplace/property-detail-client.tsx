@@ -545,7 +545,7 @@ export function PropertyDetailClient({
     const rawCover = allPhotos[0] || "/images/hero-kost.jpg";
     const coverImageUrl = rawCover.startsWith("http")
       ? rawCover
-      : `${typeof window !== "undefined" ? window.location.origin : "https://kostkitaid-nu.vercel.app"}${
+      : `${typeof window !== "undefined" ? window.location.origin : "https://kostkita.biz.id"}${
           rawCover.startsWith("/") ? rawCover : `/${rawCover}`
         }`;
 

@@ -6,7 +6,7 @@ import { CompleteProfileModal } from "@/components/auth/complete-profile-modal";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://kostkitaid-nu.vercel.app"),
+  metadataBase: new URL("https://kostkita.biz.id"),
   title: "KostKita — Temukan Kos yang Cocok untuk Kamu",
   description:
     "Platform marketplace pencarian dan manajemen kos multi-tenant berbasis SaaS dengan update ketersediaan realtime.",
@@ -18,7 +18,7 @@ export const metadata: Metadata = {
     title: "KostKita — Temukan Kos yang Cocok untuk Kamu",
     description:
       "Platform marketplace pencarian dan manajemen kos multi-tenant berbasis SaaS dengan update ketersediaan realtime.",
-    url: "https://kostkitaid-nu.vercel.app",
+    url: "https://kostkita.biz.id",
     siteName: "KostKita",
     images: [{ url: "/images/hero-kost.jpg", width: 1200, height: 630, alt: "KostKita" }],
     type: "website",

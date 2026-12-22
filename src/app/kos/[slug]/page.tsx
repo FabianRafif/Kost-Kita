@@ -26,7 +26,7 @@ export async function generateMetadata({
     "/images/hero-kost.jpg";
   const imageUrl = rawImg.startsWith("http")
     ? rawImg
-    : `https://kostkitaid-nu.vercel.app${rawImg.startsWith("/") ? rawImg : `/${rawImg}`}`;
+    : `https://kostkita.biz.id${rawImg.startsWith("/") ? rawImg : `/${rawImg}`}`;
 
   const priceText =
     property.min_price > 0 ? `Mulai ${formatRupiah(property.min_price)}/bln` : "Hubungi Pemilik";
@@ -38,7 +38,7 @@ export async function generateMetadata({
     openGraph: {
       title: property.title,
       description,
-      url: `https://kostkitaid-nu.vercel.app/kos/${property.slug}`,
+      url: `https://kostkita.biz.id/kos/${property.slug}`,
       siteName: "KostKita",
       images: [{ url: imageUrl, width: 1200, height: 630, alt: property.title }],
       type: "website",

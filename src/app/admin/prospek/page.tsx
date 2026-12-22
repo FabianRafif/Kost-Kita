@@ -211,14 +211,14 @@ export default function AdminProspekPage() {
         `Halo Bapak/Ibu pengelola *${p.kost_name}*${location},\n\n` +
         `Menindaklanjuti info sebelumnya dari *KostKita* (Arvanta Studio), apakah ada yang ingin ditanyakan seputar uji coba gratis 1 bulan?\n\n` +
         `Tim kami siap bantu inputkan foto kamar, fasilitas, dan alamat kos secara gratis agar langsung siap terima penyewa.\n\n` +
-        `Daftar langsung: https://kostkitaid-nu.vercel.app/register`
+        `Daftar langsung: https://kostkita.biz.id/register`
       );
     }
     if (template === "paket") {
       return (
         `Halo Bapak/Ibu pengelola *${p.kost_name}*${location},\n\n` +
         `Sekadar menginformasikan, setelah masa uji coba 1 bulan selesai, paket berlangganan *KostKita* tersedia mulai *Rp 79.000/bulan* (0% komisi per kamar).\n\n` +
-        `Cek detail paket di: https://kostkitaid-nu.vercel.app/gabung-mitra`
+        `Cek detail paket di: https://kostkita.biz.id/gabung-mitra`
       );
     }
     return (
@@ -227,8 +227,8 @@ export default function AdminProspekPage() {
       `• *Gratis Uji Coba 1 Bulan Penuh (30 Hari)*\n` +
       `• Setelah 1 bulan akses otomatis tertutup, dan untuk lanjut wajib berlangganan *mulai Rp 79.000/bulan* (0% komisi per kamar)\n` +
       `• Tim fasilitator kami siap bantu input foto & data kos Anda.\n\n` +
-      `Info lengkap & paket: https://kostkitaid-nu.vercel.app/gabung-mitra\n` +
-      `Daftar langsung: https://kostkitaid-nu.vercel.app/register`
+      `Info lengkap & paket: https://kostkita.biz.id/gabung-mitra\n` +
+      `Daftar langsung: https://kostkita.biz.id/register`
     );
   };
 
