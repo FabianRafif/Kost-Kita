@@ -1,3 +1,5 @@
+import * as XLSX from "xlsx";
+
 export const VALID_PROSPECT_STATUSES = [
   "belum_dihubungi",
   "sudah_ditawari",
@@ -104,7 +106,15 @@ export function parseProspectCsv(csvText: string): ParsedProspectRow[] {
   const semiCount = (headerLine.match(/;/g) ?? []).length;
   const delimiter = semiCount > commaCount ? ";" : ",";
 
-  const rawHeaders = splitCsvLine(headerLine, delimiter);
+  return mapSpreadsheetMatrix(
+    lines.map((l) => splitCsvLine(l, delimiter))
+  );
+}
+
+function mapSpreadsheetMatrix(matrix: unknown[][]): ParsedProspectRow[] {
+  if (matrix.length < 2) return [];
+
+  const rawHeaders = matrix[0].map((cell) => String(cell ?? ""));
   const fieldMap = rawHeaders.map((h) => mapHeaderField(normalizeHeader(h)));
 
   if (!fieldMap.includes("kost_name")) {
@@ -112,8 +122,8 @@ export function parseProspectCsv(csvText: string): ParsedProspectRow[] {
   }
 
   const rows: ParsedProspectRow[] = [];
-  for (let i = 1; i < lines.length; i += 1) {
-    const cells = splitCsvLine(lines[i], delimiter);
+  for (let i = 1; i < matrix.length; i += 1) {
+    const cells = matrix[i] ?? [];
     const row: ParsedProspectRow = {
       kost_name: "",
       city: "",
@@ -127,7 +137,7 @@ export function parseProspectCsv(csvText: string): ParsedProspectRow[] {
     for (let c = 0; c < fieldMap.length; c += 1) {
       const key = fieldMap[c];
       if (!key) continue;
-      const val = (cells[c] ?? "").trim();
+      const val = String(cells[c] ?? "").trim();
       if (key === "status") {
         const lower = val.toLowerCase().replace(/\s+/g, "_");
         if ((VALID_PROSPECT_STATUSES as readonly string[]).includes(lower)) {
@@ -144,4 +154,21 @@ export function parseProspectCsv(csvText: string): ParsedProspectRow[] {
   }
 
   return rows;
+}
+
+/**
+ * Parses `.xlsx`, `.xls`, or `.ods` Excel workbook ArrayBuffer into prospect rows.
+ */
+export function parseProspectExcelBuffer(buffer: ArrayBuffer): ParsedProspectRow[] {
+  const workbook = XLSX.read(buffer, { type: "array" });
+  const firstSheetName = workbook.SheetNames[0];
+  if (!firstSheetName) return [];
+  const sheet = workbook.Sheets[firstSheetName];
+  if (!sheet) return [];
+  const matrix = XLSX.utils.sheet_to_json<unknown[]>(sheet, {
+    header: 1,
+    defval: "",
+    raw: false,
+  });
+  return mapSpreadsheetMatrix(matrix);
 }

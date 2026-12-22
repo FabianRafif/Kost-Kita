@@ -1,5 +1,6 @@
+import * as XLSX from "xlsx";
 import { describe, expect, it } from "vitest";
-import { normalizeWaDigits, parseProspectCsv } from "./prospects-csv";
+import { normalizeWaDigits, parseProspectCsv, parseProspectExcelBuffer } from "./prospects-csv";
 
 describe("normalizeWaDigits", () => {
   it("normalizes 62, +62, and 08 prefixes consistently", () => {
@@ -46,5 +47,26 @@ describe("parseProspectCsv", () => {
   it("returns empty array when required kost_name column is missing", () => {
     const csv = "kota,whatsapp\nMedan,081234567890\n";
     expect(parseProspectCsv(csv)).toEqual([]);
+  });
+});
+
+describe("parseProspectExcelBuffer", () => {
+  it("parses .xlsx workbook buffer into prospect rows", () => {
+    const sheet = XLSX.utils.aoa_to_sheet([
+      ["Nama Kos", "Kota", "No WA", "Catatan"],
+      ["Kos Nusantara", "Medan", "081234567899", "Dari file Excel"],
+    ]);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, sheet, "Prospek");
+    const out = XLSX.write(wb, { type: "array", bookType: "xlsx" }) as ArrayBuffer;
+
+    const rows = parseProspectExcelBuffer(out);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      kost_name: "Kos Nusantara",
+      city: "Medan",
+      whatsapp_number: "081234567899",
+      notes: "Dari file Excel",
+    });
   });
 });

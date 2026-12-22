@@ -13,7 +13,11 @@ import {
   Upload,
   UserPlus,
 } from "lucide-react";
-import { parseProspectCsv, type ParsedProspectRow } from "@/lib/prospects-csv";
+import {
+  parseProspectCsv,
+  parseProspectExcelBuffer,
+  type ParsedProspectRow,
+} from "@/lib/prospects-csv";
 import { buildWhatsAppUrl } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, Badge } from "@/components/ui/badge";
@@ -242,13 +246,16 @@ export default function AdminProspekPage() {
     const file = e.target.files?.[0];
     if (!file) return;
     setImportFileName(file.name);
-    const text = await file.text();
-    const rows = parseProspectCsv(text);
+    const lowerName = file.name.toLowerCase();
+    const isCsvLike = lowerName.endsWith(".csv") || lowerName.endsWith(".txt");
+    const rows = isCsvLike
+      ? parseProspectCsv(await file.text())
+      : parseProspectExcelBuffer(await file.arrayBuffer());
     setParsedRows(rows);
     if (rows.length === 0) {
       toast({
         title: "File tidak terbaca",
-        description: "Pastikan format CSV memiliki kolom nama_kos dan minimal 1 baris data.",
+        description: "Pastikan file Excel/CSV memiliki kolom nama_kos dan minimal 1 baris data.",
         type: "error",
       });
     }
@@ -301,7 +308,7 @@ export default function AdminProspekPage() {
             }}
           >
             <FileSpreadsheet className="h-4 w-4" />
-            Import CSV (Excel)
+            Import Excel / CSV
           </Button>
           <Button onClick={openCreate}>
             <Plus className="h-4 w-4" />
@@ -460,24 +467,24 @@ export default function AdminProspekPage() {
       <Modal
         open={importOpen}
         onClose={() => setImportOpen(false)}
-        title="Import Prospek Massal (CSV / Excel)"
+        title="Import Prospek Massal (Excel / CSV)"
       >
         <div className="space-y-4">
           <p className="text-xs text-zinc-600 leading-relaxed">
-            Upload file <strong>.csv</strong> dari Excel atau Google Sheets (mendukung pemisah koma maupun titik koma). Data dengan nama kos atau nomor WA yang sudah ada akan otomatis dilewati agar tidak duplikat.
+            Upload file Excel (<strong>.xlsx</strong> / <strong>.xls</strong>) atau <strong>.csv</strong> langsung dari komputer Anda. Data dengan nama kos atau nomor WA yang sudah ada akan otomatis dilewati agar tidak duplikat.
           </p>
 
           <div className="flex flex-wrap items-center gap-2">
             <Button type="button" size="sm" variant="outline" onClick={handleDownloadCsvTemplate}>
               <Download className="h-3.5 w-3.5" />
-              Download Template CSV
+              Download Template
             </Button>
             <label className="inline-flex items-center gap-1.5 rounded-xl bg-zinc-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-zinc-800 cursor-pointer">
               <Upload className="h-3.5 w-3.5" />
-              Pilih File CSV
+              Pilih File Excel / CSV
               <input
                 type="file"
-                accept=".csv,.txt,text/csv"
+                accept=".xlsx,.xls,.ods,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv"
                 className="hidden"
                 onChange={(e) => void handleCsvFileChange(e)}
               />
