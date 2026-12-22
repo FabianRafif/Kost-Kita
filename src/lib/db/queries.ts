@@ -9,7 +9,7 @@ import type {
   RoomImage,
 } from "@/types/database";
 
-async function fetchPublishedMarketplacePropertiesRaw(): Promise<Property[]> {
+export async function fetchPublishedMarketplacePropertiesRaw(): Promise<Property[]> {
   try {
     await ensurePropertyFeatureColumns();
     const props = await query<Property & { owner_email?: string | null }>(

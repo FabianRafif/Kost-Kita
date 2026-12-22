@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
+import { DemoModeToggle } from "@/components/admin/demo-mode-toggle";
 
 interface AdminPropertyRow {
   id: string;
@@ -175,6 +176,8 @@ export default function AdminPropertiPage() {
           </Button>
         </div>
       </div>
+
+      <DemoModeToggle onChanged={() => void load()} />
 
       {loading ? (
         <p className="text-sm text-zinc-500">Memuat daftar properti...</p>

@@ -15,6 +15,7 @@ import { requireRole } from "@/lib/auth/session";
 import { formatDateID, formatRupiah } from "@/lib/utils";
 import { Card, Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DemoModeToggle } from "@/components/admin/demo-mode-toggle";
 
 export default async function AdminDashboardPage() {
   const ctx = await requireRole(["super_admin", "mitra_admin"]);
@@ -199,6 +200,8 @@ export default async function AdminDashboardPage() {
           <Button size="sm">Verifikasi Pembayaran ({Number(pendingPayRow?.total ?? 0)})</Button>
         </Link>
       </div>
+
+      <DemoModeToggle />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <Card className="p-5">

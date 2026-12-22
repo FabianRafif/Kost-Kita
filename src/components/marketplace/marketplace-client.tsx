@@ -138,7 +138,7 @@ export function MarketplaceClient({
 
   const fetchLatestProperties = React.useCallback(async () => {
     try {
-      const res = await fetch("/api/marketplace/properties");
+      const res = await fetch("/api/marketplace/properties", { cache: "no-store" });
       if (!res.ok) return;
       const data = await res.json();
       if (data.properties) {
