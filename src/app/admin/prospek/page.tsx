@@ -486,9 +486,13 @@ export default function AdminProspekPage() {
                       Kirim WA
                     </button>
                   ) : (
-                    <span className="text-[11px] font-medium text-zinc-400">
-                      No. WA tidak ada di Excel
-                    </span>
+                    <button
+                      type="button"
+                      onClick={() => openEdit(p)}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100 cursor-pointer"
+                    >
+                      + Tambah No. WA
+                    </button>
                   )}
                 </div>
               </div>
