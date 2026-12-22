@@ -7,9 +7,17 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://kostkita.biz.id"),
+  applicationName: "KostKita",
   title: "KostKita — Temukan Kos yang Cocok untuk Kamu",
   description:
-    "Platform marketplace pencarian dan manajemen kos multi-tenant berbasis SaaS dengan update ketersediaan realtime.",
+    "Platform marketplace pencarian dan manajemen kos dengan update ketersediaan kamar realtime dan pengajuan sewa online.",
+  icons: {
+    icon: [
+      { url: "/icons/kostkita-logo.png", type: "image/png" },
+    ],
+    shortcut: "/icons/kostkita-logo.png",
+    apple: "/icons/kostkita-logo.png",
+  },
   manifest: "/manifest.json",
   verification: {
     google: "GCUm8Z3XHlfV3AFRHmXPHRHvZOyu8byQCwBG06Pblxs",
@@ -45,6 +53,18 @@ export default function RootLayout({
   return (
     <html lang="id" className="h-full antialiased">
       <body className="min-h-full flex flex-col bg-white text-zinc-900 font-sans">
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              "@context": "https://schema.org",
+              "@type": "WebSite",
+              name: "KostKita",
+              alternateName: ["KostKita.id", "kostkita.biz.id"],
+              url: "https://kostkita.biz.id",
+            }),
+          }}
+        />
         <ToastProvider>
           <OfflineBanner />
           {children}
