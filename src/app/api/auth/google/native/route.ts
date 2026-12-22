@@ -35,17 +35,16 @@ export async function POST(req: Request) {
     );
     const info = (await infoRes.json()) as {
       aud?: string;
+      azp?: string;
       email?: string;
-      email_verified?: string;
+      email_verified?: string | boolean;
       name?: string;
     };
 
-    if (
-      !infoRes.ok ||
-      info.aud !== clientId ||
-      info.email_verified !== "true" ||
-      !info.email
-    ) {
+    const audValid = info.aud === clientId || info.azp === clientId;
+    const emailVerified = info.email_verified === true || String(info.email_verified) === "true";
+
+    if (!infoRes.ok || !audValid || !emailVerified || !info.email) {
       return NextResponse.json({ error: "invalid_google_token" }, { status: 401 });
     }
 
