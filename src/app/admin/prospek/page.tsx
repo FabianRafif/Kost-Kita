@@ -277,7 +277,7 @@ export default function AdminProspekPage() {
       }
       toast({
         title: "Import prospek selesai",
-        description: `${data.inserted} prospek baru ditambahkan, ${data.skipped} dilewati (duplikat/kosong).`,
+        description: `${data.inserted} baru, ${data.updated ?? 0} diperbarui, ${data.skipped} dilewati.`,
         type: "success",
       });
       setImportOpen(false);
@@ -447,7 +447,7 @@ export default function AdminProspekPage() {
                       Maps
                     </a>
                   )}
-                  {p.whatsapp_number && (
+                  {p.whatsapp_number ? (
                     <button
                       type="button"
                       onClick={() => void handleOpenWhatsApp(p)}
@@ -455,6 +455,14 @@ export default function AdminProspekPage() {
                     >
                       <MessageCircle className="h-3.5 w-3.5" />
                       Kirim WA
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => openEdit(p)}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100 cursor-pointer"
+                    >
+                      + Tambah No. WA
                     </button>
                   )}
                 </div>

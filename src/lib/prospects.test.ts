@@ -69,4 +69,11 @@ describe("parseProspectExcelBuffer", () => {
       notes: "Dari file Excel",
     });
   });
+
+  it("maps punctuated phone/telepon headers like No. Telepon", () => {
+    const csv = "Nama Kos,Alamat,No. Telepon\nKOST MALIK,Jl. Nusa Indah,0812-6294-3812\n";
+    const rows = parseProspectCsv(csv);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].whatsapp_number).toBe("0812-6294-3812");
+  });
 });

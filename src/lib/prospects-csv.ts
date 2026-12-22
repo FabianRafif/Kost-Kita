@@ -60,27 +60,79 @@ function normalizeHeader(h: string): string {
     .replace(/^\uFEFF/, "")
     .trim()
     .toLowerCase()
-    .replace(/[\s\-]+/g, "_");
+    .replace(/[.\s\-\/()]+/g, "_")
+    .replace(/^_+|_+$/g, "");
 }
 
 function mapHeaderField(norm: string): keyof ParsedProspectRow | null {
-  if (["kost_name", "nama_kos", "nama_kost", "nama", "kos", "properti"].includes(norm)) {
+  if (
+    [
+      "kost_name",
+      "nama_kos",
+      "nama_kost",
+      "nama",
+      "kos",
+      "kost",
+      "properti",
+      "name",
+      "title",
+      "business_name",
+      "nama_usaha",
+    ].includes(norm)
+  ) {
     return "kost_name";
   }
-  if (["city", "kota", "daerah", "wilayah"].includes(norm)) {
+  if (["city", "kota", "daerah", "wilayah", "kabupaten", "kota_kabupaten"].includes(norm)) {
     return "city";
   }
-  if (["address", "alamat", "lokasi"].includes(norm)) {
+  if (["address", "alamat", "lokasi", "alamat_lengkap", "full_address", "street"].includes(norm)) {
     return "address";
   }
   if (
-    ["whatsapp_number", "whatsapp", "wa", "no_wa", "nomor_wa", "telepon", "no_hp", "hp"].includes(
-      norm
-    )
+    [
+      "whatsapp_number",
+      "whatsapp",
+      "wa",
+      "no_wa",
+      "nomor_wa",
+      "telepon",
+      "no_telepon",
+      "nomor_telepon",
+      "telp",
+      "no_telp",
+      "nomor_telp",
+      "tlp",
+      "no_tlp",
+      "no_hp",
+      "nomor_hp",
+      "hp",
+      "phone",
+      "phone_number",
+      "telephone",
+      "mobile",
+      "kontak",
+      "contact",
+    ].includes(norm) ||
+    norm.includes("whatsapp") ||
+    norm.includes("telepon") ||
+    norm.includes("phone") ||
+    norm.includes("telp")
   ) {
     return "whatsapp_number";
   }
-  if (["google_maps_url", "maps", "google_maps", "link_maps", "url_maps"].includes(norm)) {
+  if (
+    [
+      "google_maps_url",
+      "maps",
+      "google_maps",
+      "link_maps",
+      "url_maps",
+      "gmaps",
+      "link_gmaps",
+      "url",
+      "link",
+    ].includes(norm)
+  ) {
     return "google_maps_url";
   }
   if (["notes", "catatan", "keterangan"].includes(norm)) {

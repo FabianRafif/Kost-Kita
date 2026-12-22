@@ -44,20 +44,25 @@ export async function POST(req: Request) {
   }
 
   const existing = await query<{
+    id: string;
     kost_name: string;
+    city: string;
+    address: string;
     whatsapp_number: string;
-  }>("SELECT kost_name, whatsapp_number FROM mitra_prospects");
+    google_maps_url: string;
+  }>("SELECT id, kost_name, city, address, whatsapp_number, google_maps_url FROM mitra_prospects");
 
-  const existingNames = new Set(
-    existing.map((e) => e.kost_name.trim().toLowerCase()).filter(Boolean)
+  const existingByName = new Map(
+    existing.map((e) => [e.kost_name.trim().toLowerCase(), e])
   );
-  const existingWa = new Set(
+  const existingByWa = new Map(
     existing
-      .map((e) => normalizeWaDigits(e.whatsapp_number))
-      .filter((w) => w.length >= 8)
+      .map((e) => [normalizeWaDigits(e.whatsapp_number), e] as const)
+      .filter(([w]) => w.length >= 8)
   );
 
   let inserted = 0;
+  let updated = 0;
   let skipped = 0;
 
   for (const item of incomingRows) {
@@ -70,9 +75,42 @@ export async function POST(req: Request) {
     const nameKey = kostName.toLowerCase();
     const waRaw = String(item.whatsapp_number ?? "").trim().slice(0, 40);
     const waKey = normalizeWaDigits(waRaw);
+    const cityVal = String(item.city ?? "").trim().slice(0, 120);
+    const addrVal = String(item.address ?? "").trim();
+    const mapsVal = String(item.google_maps_url ?? "").trim();
 
-    if (existingNames.has(nameKey) || (waKey.length >= 8 && existingWa.has(waKey))) {
-      skipped += 1;
+    const matched =
+      existingByName.get(nameKey) ??
+      (waKey.length >= 8 ? existingByWa.get(waKey) : undefined);
+
+    if (matched) {
+      const nextWa = matched.whatsapp_number.trim() || waRaw;
+      const nextCity = matched.city.trim() || cityVal;
+      const nextAddr = matched.address.trim() || addrVal;
+      const nextMaps = matched.google_maps_url.trim() || mapsVal;
+
+      const changed =
+        nextWa !== matched.whatsapp_number ||
+        nextCity !== matched.city ||
+        nextAddr !== matched.address ||
+        nextMaps !== matched.google_maps_url;
+
+      if (changed) {
+        await execute(
+          `UPDATE mitra_prospects
+           SET whatsapp_number = ?, city = ?, address = ?, google_maps_url = ?, updated_at = NOW()
+           WHERE id = ?`,
+          [nextWa, nextCity, nextAddr, nextMaps, matched.id]
+        );
+        matched.whatsapp_number = nextWa;
+        matched.city = nextCity;
+        matched.address = nextAddr;
+        matched.google_maps_url = nextMaps;
+        if (waKey.length >= 8) existingByWa.set(waKey, matched);
+        updated += 1;
+      } else {
+        skipped += 1;
+      }
       continue;
     }
 
@@ -82,24 +120,33 @@ export async function POST(req: Request) {
       ? (item.status as ProspectStatusValue)
       : "belum_dihubungi";
 
+    const newId = crypto.randomUUID();
     await execute(
       `INSERT INTO mitra_prospects (id, kost_name, city, address, whatsapp_number, google_maps_url, status, notes, created_by)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
-        crypto.randomUUID(),
+        newId,
         kostName,
-        String(item.city ?? "").trim().slice(0, 120),
-        String(item.address ?? "").trim(),
+        cityVal,
+        addrVal,
         waRaw,
-        String(item.google_maps_url ?? "").trim(),
+        mapsVal,
         status,
         String(item.notes ?? "").trim(),
         ctx.userId,
       ]
     );
 
-    existingNames.add(nameKey);
-    if (waKey.length >= 8) existingWa.add(waKey);
+    const createdRow = {
+      id: newId,
+      kost_name: kostName,
+      city: cityVal,
+      address: addrVal,
+      whatsapp_number: waRaw,
+      google_maps_url: mapsVal,
+    };
+    existingByName.set(nameKey, createdRow);
+    if (waKey.length >= 8) existingByWa.set(waKey, createdRow);
     inserted += 1;
   }
 
@@ -108,8 +155,8 @@ export async function POST(req: Request) {
     action: "IMPORT_MITRA_PROSPECTS",
     entityType: "mitra_prospect",
     entityId: ctx.userId,
-    metadata: { inserted, skipped, total: incomingRows.length },
+    metadata: { inserted, updated, skipped, total: incomingRows.length },
   });
 
-  return NextResponse.json({ ok: true, inserted, skipped });
+  return NextResponse.json({ ok: true, inserted, updated, skipped });
 }
