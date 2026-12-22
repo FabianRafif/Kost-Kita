@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import {
   buildGoogleMapsSearchUrl,
+  normalizeWaDigits,
   parseProspectCsv,
   parseProspectExcelBuffer,
   type ParsedProspectRow,
@@ -285,14 +286,40 @@ export default function AdminProspekPage() {
     }
   };
 
+  const newImportRows = React.useMemo(() => {
+    if (parsedRows.length === 0) return [];
+    const seenNames = new Set(
+      prospects.map((p) => p.kost_name.trim().toLowerCase()).filter(Boolean)
+    );
+    const seenWa = new Set(
+      prospects
+        .map((p) => normalizeWaDigits(p.whatsapp_number))
+        .filter((w) => w.length >= 8)
+    );
+    const fresh: ParsedProspectRow[] = [];
+    for (const row of parsedRows) {
+      const nameKey = row.kost_name.trim().toLowerCase();
+      const waKey = normalizeWaDigits(row.whatsapp_number);
+      if (!nameKey || seenNames.has(nameKey) || (waKey.length >= 8 && seenWa.has(waKey))) {
+        continue;
+      }
+      seenNames.add(nameKey);
+      if (waKey.length >= 8) seenWa.add(waKey);
+      fresh.push(row);
+    }
+    return fresh;
+  }, [parsedRows, prospects]);
+
+  const skippedImportCount = parsedRows.length - newImportRows.length;
+
   const handleImportSubmit = async () => {
-    if (parsedRows.length === 0) return;
+    if (newImportRows.length === 0) return;
     setImporting(true);
     try {
       const res = await fetch("/api/admin/prospects/import", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ rows: parsedRows }),
+        body: JSON.stringify({ rows: newImportRows }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -301,7 +328,7 @@ export default function AdminProspekPage() {
       }
       toast({
         title: "Import prospek selesai",
-        description: `${data.inserted} baru, ${data.updated ?? 0} diperbarui, ${data.skipped} dilewati.`,
+        description: `${data.inserted} prospek baru masuk, ${skippedImportCount + (data.skipped ?? 0)} sudah ada di CRM (tidak ikut masuk).`,
         type: "success",
       });
       setImportOpen(false);
@@ -536,16 +563,20 @@ export default function AdminProspekPage() {
           {parsedRows.length > 0 && (
             <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 space-y-2">
               <p className="text-xs font-semibold text-zinc-800">
-                Terbaca {parsedRows.length} prospek siap import (pratinjau 5 pertama):
+                {newImportRows.length > 0
+                  ? `${newImportRows.length} prospek baru akan masuk (${skippedImportCount} sudah ada di CRM, dilewati):`
+                  : `Semua ${parsedRows.length} data di file ini sudah ada di CRM (tidak ada yang perlu dimasukkan).`}
               </p>
-              <ul className="space-y-1 text-[11px] text-zinc-600">
-                {parsedRows.slice(0, 5).map((r, i) => (
-                  <li key={`${r.kost_name}-${i}`} className="truncate">
-                    • <strong>{r.kost_name}</strong>
-                    {r.city ? ` (${r.city})` : ""} — {r.whatsapp_number || "Tanpa WA"}
-                  </li>
-                ))}
-              </ul>
+              {newImportRows.length > 0 && (
+                <ul className="space-y-1 text-[11px] text-zinc-600">
+                  {newImportRows.slice(0, 5).map((r, i) => (
+                    <li key={`${r.kost_name}-${i}`} className="truncate">
+                      • <strong>{r.kost_name}</strong>
+                      {r.city ? ` (${r.city})` : ""} — {r.whatsapp_number || "Tanpa WA"}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           )}
 
@@ -556,10 +587,10 @@ export default function AdminProspekPage() {
             <Button
               type="button"
               isLoading={importing}
-              disabled={parsedRows.length === 0}
+              disabled={newImportRows.length === 0}
               onClick={() => void handleImportSubmit()}
             >
-              Import {parsedRows.length > 0 ? `${parsedRows.length} Prospek` : ""}
+              Import {newImportRows.length > 0 ? `${newImportRows.length} Prospek Baru` : ""}
             </Button>
           </div>
         </div>
