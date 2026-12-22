@@ -193,7 +193,19 @@ function cleanScraperCell(val: string): string {
 
 function extractPhoneCandidate(val: string): string {
   const match = val.match(/(?:\+?62|0)[\d\s\-().]{7,18}\d/);
-  return match ? match[0].trim() : "";
+  if (match) return match[0].trim();
+  const noZeroMatch = val.trim().match(/^8[\d\s\-().]{7,14}\d$/);
+  if (noZeroMatch) return `0${noZeroMatch[0].trim()}`;
+  return "";
+}
+
+function normalizeImportedPhone(val: string): string {
+  const cleaned = cleanScraperCell(val);
+  if (!cleaned) return "";
+  if (/^8[\d\s\-().]{7,14}\d$/.test(cleaned)) {
+    return `0${cleaned}`;
+  }
+  return cleaned;
 }
 
 function isGoogleMapsUrl(val: string): boolean {
@@ -240,6 +252,8 @@ function mapSpreadsheetMatrix(matrix: unknown[][]): ParsedProspectRow[] {
         if ((VALID_PROSPECT_STATUSES as readonly string[]).includes(lower)) {
           row.status = lower as ProspectStatusValue;
         }
+      } else if (key === "whatsapp_number") {
+        row.whatsapp_number = normalizeImportedPhone(val);
       } else {
         row[key] = val;
       }

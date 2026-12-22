@@ -169,12 +169,28 @@ export default function AdminProspekPage() {
   };
 
   const handleDelete = async (p: ProspectRow) => {
-    const res = await fetch(`/api/admin/prospects?id=${encodeURIComponent(p.id)}`, {
-      method: "DELETE",
-    });
-    if (!res.ok) return;
-    toast({ title: `Prospek "${p.kost_name}" dihapus`, type: "info" });
-    void load();
+    const previous = prospects;
+    setProspects((prev) => prev.filter((item) => item.id !== p.id));
+    try {
+      const res = await fetch(`/api/admin/prospects?id=${encodeURIComponent(p.id)}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        setProspects(previous);
+        const data = await res.json().catch(() => ({}));
+        toast({
+          title: "Gagal menghapus prospek",
+          description: data.error ?? "Terjadi kesalahan saat menghapus data.",
+          type: "error",
+        });
+        return;
+      }
+      toast({ title: `Prospek "${p.kost_name}" dihapus`, type: "info" });
+      void load();
+    } catch {
+      setProspects(previous);
+      toast({ title: "Gagal menghapus prospek", type: "error" });
+    }
   };
 
   const filtered = prospects.filter((p) => {
@@ -413,12 +429,15 @@ export default function AdminProspekPage() {
                   )}
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
-                  <Button size="sm" variant="ghost" onClick={() => openEdit(p)}>
+                  <Button type="button" size="sm" variant="ghost" title="Edit prospek" onClick={() => openEdit(p)}>
                     <Pencil className="h-3.5 w-3.5" />
                   </Button>
                   <Button
+                    type="button"
                     size="sm"
                     variant="ghost"
+                    title="Hapus prospek"
+                    aria-label={`Hapus ${p.kost_name}`}
                     className="text-red-600 hover:bg-red-50"
                     onClick={() => void handleDelete(p)}
                   >
@@ -467,13 +486,9 @@ export default function AdminProspekPage() {
                       Kirim WA
                     </button>
                   ) : (
-                    <button
-                      type="button"
-                      onClick={() => openEdit(p)}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100 cursor-pointer"
-                    >
-                      + Tambah No. WA
-                    </button>
+                    <span className="text-[11px] font-medium text-zinc-400">
+                      No. WA tidak ada di Excel
+                    </span>
                   )}
                 </div>
               </div>

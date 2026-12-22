@@ -84,4 +84,11 @@ describe("parseProspectExcelBuffer", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0].whatsapp_number).toBe("+62 812-3456-7890");
   });
+
+  it("restores leading zero when Excel stripped it from 8xxx phone numbers", () => {
+    const csv = "Nama Kos,No WA\nKOST MALIK,81262943812\n";
+    const rows = parseProspectCsv(csv);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].whatsapp_number).toBe("081262943812");
+  });
 });
