@@ -13,6 +13,21 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  async redirects() {
+    return [
+      {
+        source: "/((?!api/).*)",
+        has: [
+          {
+            type: "host",
+            value: "kostkitaid-nu.vercel.app",
+          },
+        ],
+        destination: "https://kostkita.biz.id/$1",
+        permanent: true,
+      },
+    ];
+  },
   async headers() {
     return [
       {
