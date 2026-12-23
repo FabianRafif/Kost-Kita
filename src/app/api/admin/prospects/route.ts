@@ -57,8 +57,8 @@ export async function POST(req: Request) {
     buildGoogleMapsSearchUrl(kostName, addressVal, cityVal);
 
   await execute(
-    `INSERT INTO mitra_prospects (id, kost_name, city, address, whatsapp_number, google_maps_url, status, notes, created_by)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO mitra_prospects (id, kost_name, city, address, whatsapp_number, google_maps_url, status, notes, mitra_category, website_url, rating, created_by)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       kostName,
@@ -68,6 +68,9 @@ export async function POST(req: Request) {
       mapsUrlVal,
       status,
       String(body.notes ?? "").trim(),
+      String(body.mitra_category ?? "").trim().slice(0, 60),
+      String(body.website_url ?? "").trim(),
+      String(body.rating ?? "").trim().slice(0, 20),
       ctx.userId,
     ]
   );
@@ -107,7 +110,7 @@ export async function PATCH(req: Request) {
   const status = VALID_STATUSES.includes(body.status) ? body.status : "belum_dihubungi";
   await execute(
     `UPDATE mitra_prospects
-     SET kost_name = ?, city = ?, address = ?, whatsapp_number = ?, google_maps_url = ?, status = ?, notes = ?, updated_at = NOW()
+     SET kost_name = ?, city = ?, address = ?, whatsapp_number = ?, google_maps_url = ?, status = ?, notes = ?, mitra_category = COALESCE(NULLIF(?, ''), mitra_category), updated_at = NOW()
      WHERE id = ?`,
     [
       String(body.kost_name ?? "").trim(),
@@ -117,6 +120,7 @@ export async function PATCH(req: Request) {
       String(body.google_maps_url ?? "").trim(),
       status,
       String(body.notes ?? "").trim(),
+      String(body.mitra_category ?? "").trim().slice(0, 60),
       id,
     ]
   );

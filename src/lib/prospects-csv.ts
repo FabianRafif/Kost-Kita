@@ -10,6 +10,13 @@ export const VALID_PROSPECT_STATUSES = [
 
 export type ProspectStatusValue = (typeof VALID_PROSPECT_STATUSES)[number];
 
+export type MitraCategoryValue =
+  | "belum_mitra"
+  | "hanya_sosmed"
+  | "website_mandiri"
+  | "sudah_mitra_lain"
+  | "";
+
 export interface ParsedProspectRow {
   kost_name: string;
   city: string;
@@ -18,6 +25,36 @@ export interface ParsedProspectRow {
   google_maps_url: string;
   notes: string;
   status: ProspectStatusValue;
+  mitra_category: MitraCategoryValue;
+  website_url: string;
+  rating: string;
+}
+
+export function classifyMitraCategory(
+  rawStatusMitra?: string | null,
+  websiteUrl?: string | null
+): MitraCategoryValue {
+  const s = String(rawStatusMitra ?? "").trim().toLowerCase();
+  if (s.includes("sudah mitra")) return "sudah_mitra_lain";
+  if (s.includes("website mandiri")) return "website_mandiri";
+  if (s.includes("sosmed") || s.includes("hanya")) return "hanya_sosmed";
+  if (s.includes("belum mitra")) return "belum_mitra";
+
+  const w = String(websiteUrl ?? "").trim().toLowerCase();
+  if (!w) return s ? "belum_mitra" : "";
+  if (w.includes("mamikos") || w.includes("rukita") || w.includes("infokost")) {
+    return "sudah_mitra_lain";
+  }
+  if (
+    w.includes("instagram.com") ||
+    w.includes("tiktok.com") ||
+    w.includes("facebook.com") ||
+    w.includes("wa.me") ||
+    w.includes("whatsapp.com")
+  ) {
+    return "hanya_sosmed";
+  }
+  return "website_mandiri";
 }
 
 export function buildGoogleMapsSearchUrl(
@@ -159,7 +196,20 @@ function mapHeaderField(norm: string): keyof ParsedProspectRow | null {
   ) {
     return "google_maps_url";
   }
-  if (["notes", "catatan", "keterangan"].includes(norm)) {
+  if (
+    ["status_mitra", "kategori_mitra", "mitra_category"].includes(norm)
+  ) {
+    return "mitra_category";
+  }
+  if (
+    ["website_aplikasi", "website", "aplikasi", "sosmed", "website_url"].includes(norm)
+  ) {
+    return "website_url";
+  }
+  if (["rating", "bintang"].includes(norm)) {
+    return "rating";
+  }
+  if (["notes", "catatan", "keterangan", "kategori_keyword"].includes(norm)) {
     return "notes";
   }
   if (["status"].includes(norm)) {
@@ -188,7 +238,7 @@ export function parseProspectCsv(csvText: string): ParsedProspectRow[] {
 }
 
 function cleanScraperCell(val: string): string {
-  return val.replace(/^[➕📍📞☎•\s]+/, "").trim();
+  return val.replace(/^[\uE000-\uF8FF➕📍📞☎•\s]+/g, "").trim();
 }
 
 function extractPhoneCandidate(val: string): string {
@@ -235,9 +285,13 @@ function mapSpreadsheetMatrix(matrix: unknown[][]): ParsedProspectRow[] {
       google_maps_url: "",
       notes: "",
       status: "belum_dihubungi",
+      mitra_category: "",
+      website_url: "",
+      rating: "",
     };
 
     const unmappedValues: string[] = [];
+    let rawStatusMitra = "";
 
     for (let c = 0; c < fieldMap.length; c += 1) {
       const key = fieldMap[c];
@@ -252,12 +306,18 @@ function mapSpreadsheetMatrix(matrix: unknown[][]): ParsedProspectRow[] {
         if ((VALID_PROSPECT_STATUSES as readonly string[]).includes(lower)) {
           row.status = lower as ProspectStatusValue;
         }
+      } else if (key === "mitra_category") {
+        rawStatusMitra = val;
       } else if (key === "whatsapp_number") {
-        row.whatsapp_number = normalizeImportedPhone(val);
+        if (!row.whatsapp_number) {
+          row.whatsapp_number = normalizeImportedPhone(val);
+        }
       } else {
         row[key] = val;
       }
     }
+
+    row.mitra_category = classifyMitraCategory(rawStatusMitra, row.website_url);
 
     if (!row.whatsapp_number) {
       for (const candidate of unmappedValues) {

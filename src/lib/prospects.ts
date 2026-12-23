@@ -4,8 +4,10 @@ import { normalizeWaDigits } from "./prospects-csv";
 export {
   VALID_PROSPECT_STATUSES,
   buildGoogleMapsSearchUrl,
+  classifyMitraCategory,
   normalizeWaDigits,
   parseProspectCsv,
+  type MitraCategoryValue,
   type ParsedProspectRow,
   type ProspectStatusValue,
 } from "./prospects-csv";
@@ -25,10 +27,19 @@ export async function ensureProspectsTable(): Promise<void> {
         google_maps_url TEXT NOT NULL DEFAULT '',
         status VARCHAR(30) NOT NULL DEFAULT 'belum_dihubungi',
         notes TEXT NOT NULL DEFAULT '',
+        mitra_category VARCHAR(60) NOT NULL DEFAULT '',
+        website_url TEXT NOT NULL DEFAULT '',
+        rating VARCHAR(20) NOT NULL DEFAULT '',
         created_by UUID NULL,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       )
+    `);
+    await execute(`
+      ALTER TABLE mitra_prospects
+        ADD COLUMN IF NOT EXISTS mitra_category VARCHAR(60) NOT NULL DEFAULT '',
+        ADD COLUMN IF NOT EXISTS website_url TEXT NOT NULL DEFAULT '',
+        ADD COLUMN IF NOT EXISTS rating VARCHAR(20) NOT NULL DEFAULT ''
     `);
   } else {
     await execute(`
@@ -41,6 +52,9 @@ export async function ensureProspectsTable(): Promise<void> {
         google_maps_url TEXT NOT NULL,
         status VARCHAR(30) NOT NULL DEFAULT 'belum_dihubungi',
         notes TEXT NOT NULL,
+        mitra_category VARCHAR(60) NOT NULL DEFAULT '',
+        website_url TEXT NOT NULL,
+        rating VARCHAR(20) NOT NULL DEFAULT '',
         created_by CHAR(36) NULL,
         created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
         updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP

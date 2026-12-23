@@ -19,6 +19,9 @@ interface IncomingRow {
   google_maps_url?: string;
   notes?: string;
   status?: string;
+  mitra_category?: string;
+  website_url?: string;
+  rating?: string;
 }
 
 export async function POST(req: Request) {
@@ -90,8 +93,8 @@ export async function POST(req: Request) {
 
     const newId = crypto.randomUUID();
     await execute(
-      `INSERT INTO mitra_prospects (id, kost_name, city, address, whatsapp_number, google_maps_url, status, notes, created_by)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO mitra_prospects (id, kost_name, city, address, whatsapp_number, google_maps_url, status, notes, mitra_category, website_url, rating, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         newId,
         kostName,
@@ -101,6 +104,9 @@ export async function POST(req: Request) {
         mapsVal,
         status,
         String(item.notes ?? "").trim(),
+        String(item.mitra_category ?? "").trim().slice(0, 60),
+        String(item.website_url ?? "").trim(),
+        String(item.rating ?? "").trim().slice(0, 20),
         ctx.userId,
       ]
     );

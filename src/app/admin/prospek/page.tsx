@@ -18,6 +18,7 @@ import {
   normalizeWaDigits,
   parseProspectCsv,
   parseProspectExcelBuffer,
+  type MitraCategoryValue,
   type ParsedProspectRow,
 } from "@/lib/prospects-csv";
 import { buildWhatsAppUrl } from "@/lib/utils";
@@ -43,8 +44,37 @@ interface ProspectRow {
   google_maps_url: string;
   status: ProspectStatus;
   notes: string;
+  mitra_category?: MitraCategoryValue;
+  website_url?: string;
+  rating?: string;
   updated_at: string;
 }
+
+const MITRA_CATEGORY_META: Record<
+  Exclude<MitraCategoryValue, "">,
+  { label: string; shortLabel: string; pillClass: string }
+> = {
+  belum_mitra: {
+    label: "Belum Mitra Web/App",
+    shortLabel: "Belum Mitra",
+    pillClass: "border-zinc-300 bg-zinc-50 text-zinc-700",
+  },
+  hanya_sosmed: {
+    label: "Hanya Sosmed / WA",
+    shortLabel: "Hanya Sosmed/WA",
+    pillClass: "border-sky-200 bg-sky-50 text-sky-700",
+  },
+  website_mandiri: {
+    label: "Punya Website Mandiri",
+    shortLabel: "Website Mandiri",
+    pillClass: "border-amber-200 bg-amber-50 text-amber-800",
+  },
+  sudah_mitra_lain: {
+    label: "Sudah Mitra Platform",
+    shortLabel: "Mitra Platform Lain",
+    pillClass: "border-emerald-200 bg-emerald-50 text-emerald-700",
+  },
+};
 
 const STATUS_META: Record<
   ProspectStatus,
@@ -62,6 +92,8 @@ export default function AdminProspekPage() {
   const [prospects, setProspects] = React.useState<ProspectRow[]>([]);
   const [search, setSearch] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState<string>("all");
+  const [categoryFilter, setCategoryFilter] = React.useState<string>("all");
+  const [cityFilter, setCityFilter] = React.useState<string>("all");
   const [loading, setLoading] = React.useState(true);
 
   const [modalOpen, setModalOpen] = React.useState(false);
@@ -80,6 +112,14 @@ export default function AdminProspekPage() {
   const [importFileName, setImportFileName] = React.useState("");
   const [importing, setImporting] = React.useState(false);
   const [waTemplate, setWaTemplate] = React.useState<"penawaran" | "followup" | "paket">("penawaran");
+  const [importCategories, setImportCategories] = React.useState<
+    Record<Exclude<MitraCategoryValue, "">, boolean>
+  >({
+    belum_mitra: true,
+    hanya_sosmed: true,
+    website_mandiri: true,
+    sudah_mitra_lain: true,
+  });
 
   const load = React.useCallback(async () => {
     const res = await fetch("/api/admin/prospects", { cache: "no-store" });
@@ -194,8 +234,17 @@ export default function AdminProspekPage() {
     }
   };
 
+  const availableCities = React.useMemo(
+    () => Array.from(new Set(prospects.map((p) => p.city.trim()).filter(Boolean))).sort(),
+    [prospects]
+  );
+
   const filtered = prospects.filter((p) => {
     if (statusFilter !== "all" && p.status !== statusFilter) return false;
+    if (categoryFilter !== "all" && (p.mitra_category || "belum_mitra") !== categoryFilter) {
+      return false;
+    }
+    if (cityFilter !== "all" && p.city.trim() !== cityFilter) return false;
     const q = search.trim().toLowerCase();
     if (!q) return true;
     return (
@@ -298,6 +347,10 @@ export default function AdminProspekPage() {
     );
     const fresh: ParsedProspectRow[] = [];
     for (const row of parsedRows) {
+      const cat = row.mitra_category || "belum_mitra";
+      if (!importCategories[cat]) {
+        continue;
+      }
       const nameKey = row.kost_name.trim().toLowerCase();
       const waKey = normalizeWaDigits(row.whatsapp_number);
       if (!nameKey || seenNames.has(nameKey) || (waKey.length >= 8 && seenWa.has(waKey))) {
@@ -308,7 +361,7 @@ export default function AdminProspekPage() {
       fresh.push(row);
     }
     return fresh;
-  }, [parsedRows, prospects]);
+  }, [parsedRows, prospects, importCategories]);
 
   const skippedImportCount = parsedRows.length - newImportRows.length;
 
@@ -391,8 +444,8 @@ export default function AdminProspekPage() {
       </div>
 
       {/* Filters */}
-      <div className="flex flex-col sm:flex-row gap-2 sm:items-center">
-        <div className="relative flex-1 max-w-sm">
+      <div className="flex flex-wrap gap-2 items-center">
+        <div className="relative flex-1 min-w-[200px] max-w-sm">
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
           <Input
             placeholder="Cari nama kos, kota, atau nomor WA..."
@@ -406,13 +459,39 @@ export default function AdminProspekPage() {
           onChange={(e) => setStatusFilter(e.target.value)}
           className="h-10 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700"
         >
-          <option value="all">Semua Status</option>
+          <option value="all">Semua Status Follow-Up</option>
           {(Object.keys(STATUS_META) as ProspectStatus[]).map((key) => (
             <option key={key} value={key}>
               {STATUS_META[key].label}
             </option>
           ))}
         </select>
+        <select
+          value={categoryFilter}
+          onChange={(e) => setCategoryFilter(e.target.value)}
+          className="h-10 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700"
+        >
+          <option value="all">Semua Kategori Excel</option>
+          {(Object.keys(MITRA_CATEGORY_META) as Array<Exclude<MitraCategoryValue, "">>).map((key) => (
+            <option key={key} value={key}>
+              {MITRA_CATEGORY_META[key].label}
+            </option>
+          ))}
+        </select>
+        {availableCities.length > 0 && (
+          <select
+            value={cityFilter}
+            onChange={(e) => setCityFilter(e.target.value)}
+            className="h-10 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700"
+          >
+            <option value="all">Semua Kota ({availableCities.length})</option>
+            {availableCities.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+        )}
         <select
           value={waTemplate}
           onChange={(e) => setWaTemplate(e.target.value as "penawaran" | "followup" | "paket")}
@@ -444,6 +523,18 @@ export default function AdminProspekPage() {
                     <Badge variant={STATUS_META[p.status]?.variant ?? "default"}>
                       {STATUS_META[p.status]?.label ?? p.status}
                     </Badge>
+                    {p.mitra_category && MITRA_CATEGORY_META[p.mitra_category] && (
+                      <span
+                        className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${MITRA_CATEGORY_META[p.mitra_category].pillClass}`}
+                      >
+                        {MITRA_CATEGORY_META[p.mitra_category].shortLabel}
+                      </span>
+                    )}
+                    {p.rating && (
+                      <span className="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
+                        ★ {p.rating}
+                      </span>
+                    )}
                   </div>
                   {(p.city || p.address) && (
                     <p className="text-xs text-zinc-500 flex items-start gap-1">
@@ -453,6 +544,16 @@ export default function AdminProspekPage() {
                   )}
                   {p.whatsapp_number && (
                     <p className="text-xs font-medium text-zinc-700">WA: {p.whatsapp_number}</p>
+                  )}
+                  {p.website_url && (
+                    <a
+                      href={p.website_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-block text-[11px] font-medium text-blue-600 hover:underline truncate max-w-full"
+                    >
+                      {p.website_url}
+                    </a>
                   )}
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
@@ -561,22 +662,58 @@ export default function AdminProspekPage() {
           </div>
 
           {parsedRows.length > 0 && (
-            <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 space-y-2">
-              <p className="text-xs font-semibold text-zinc-800">
-                {newImportRows.length > 0
-                  ? `${newImportRows.length} prospek baru akan masuk (${skippedImportCount} sudah ada di CRM, dilewati):`
-                  : `Semua ${parsedRows.length} data di file ini sudah ada di CRM (tidak ada yang perlu dimasukkan).`}
-              </p>
-              {newImportRows.length > 0 && (
-                <ul className="space-y-1 text-[11px] text-zinc-600">
-                  {newImportRows.slice(0, 5).map((r, i) => (
-                    <li key={`${r.kost_name}-${i}`} className="truncate">
-                      • <strong>{r.kost_name}</strong>
-                      {r.city ? ` (${r.city})` : ""} — {r.whatsapp_number || "Tanpa WA"}
-                    </li>
-                  ))}
-                </ul>
-              )}
+            <div className="space-y-3">
+              <div className="space-y-1.5">
+                <p className="text-[11px] font-semibold text-zinc-700">
+                  Filter Kategori Excel yang Ingin Dimasukkan:
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {(Object.keys(MITRA_CATEGORY_META) as Array<Exclude<MitraCategoryValue, "">>).map(
+                    (catKey) => {
+                      const catCount = parsedRows.filter(
+                        (r) => (r.mitra_category || "belum_mitra") === catKey
+                      ).length;
+                      if (catCount === 0) return null;
+                      const active = importCategories[catKey];
+                      return (
+                        <button
+                          key={catKey}
+                          type="button"
+                          onClick={() =>
+                            setImportCategories((prev) => ({
+                              ...prev,
+                              [catKey]: !prev[catKey],
+                            }))
+                          }
+                          className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-opacity cursor-pointer ${
+                            MITRA_CATEGORY_META[catKey].pillClass
+                          } ${active ? "opacity-100 ring-1 ring-zinc-400" : "opacity-40 line-through"}`}
+                        >
+                          {MITRA_CATEGORY_META[catKey].shortLabel} ({catCount})
+                        </button>
+                      );
+                    }
+                  )}
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 space-y-2">
+                <p className="text-xs font-semibold text-zinc-800">
+                  {newImportRows.length > 0
+                    ? `${newImportRows.length} prospek baru akan masuk (${skippedImportCount} sudah ada di CRM / tidak dipilih filter, dilewati):`
+                    : `0 prospek baru yang memenuhi filter (${skippedImportCount} sudah ada di CRM atau tidak dipilih).`}
+                </p>
+                {newImportRows.length > 0 && (
+                  <ul className="space-y-1 text-[11px] text-zinc-600">
+                    {newImportRows.slice(0, 5).map((r, i) => (
+                      <li key={`${r.kost_name}-${i}`} className="truncate">
+                        • <strong>{r.kost_name}</strong>
+                        {r.city ? ` (${r.city})` : ""} — {r.whatsapp_number || "Tanpa WA"}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
             </div>
           )}
 
