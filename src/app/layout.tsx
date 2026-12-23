@@ -8,9 +8,20 @@ import "./globals.css";
 export const metadata: Metadata = {
   metadataBase: new URL("https://kostkita.biz.id"),
   applicationName: "KostKita",
-  title: "KostKita — Temukan Kos yang Cocok untuk Kamu",
+  title: "KostKita — Cari Kos Terdekat & Kelola Kos Online",
   description:
-    "Platform marketplace pencarian dan manajemen kos dengan update ketersediaan kamar realtime dan pengajuan sewa online.",
+    "Cari kos murah, nyaman, dan terdekat dengan cek kamar kosong realtime serta ajukan sewa online. Pemilik kos bisa kelola kamar & tagihan QR gratis 1 bulan.",
+  keywords: [
+    "cari kos",
+    "sewa kos",
+    "info kos murah",
+    "kos terdekat",
+    "kos bulanan",
+    "aplikasi manajemen kos",
+    "kelola kos online",
+    "KostKita",
+    "kostkita.biz.id",
+  ],
   icons: {
     icon: [
       { url: "/icons/kostkita-logo.png", type: "image/png" },
@@ -23,13 +34,21 @@ export const metadata: Metadata = {
     google: "GCUm8Z3XHlfV3AFRHmXPHRHvZOyu8byQCwBG06Pblxs",
   },
   openGraph: {
-    title: "KostKita — Temukan Kos yang Cocok untuk Kamu",
+    title: "KostKita — Cari Kos Terdekat & Kelola Kos Online",
     description:
-      "Platform marketplace pencarian dan manajemen kos multi-tenant berbasis SaaS dengan update ketersediaan realtime.",
+      "Cari kos murah, nyaman, dan terdekat dengan cek kamar kosong realtime serta ajukan sewa online. Pemilik kos bisa kelola kamar & tagihan QR gratis 1 bulan.",
     url: "https://kostkita.biz.id",
     siteName: "KostKita",
     images: [{ url: "/images/hero-kost.jpg", width: 1200, height: 630, alt: "KostKita" }],
     type: "website",
+    locale: "id_ID",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "KostKita — Cari Kos Terdekat & Kelola Kos Online",
+    description:
+      "Cari kos nyaman terdekat dengan cek kamar kosong realtime & kelola kos modern dengan tagihan QR.",
+    images: ["/images/hero-kost.jpg"],
   },
   appleWebApp: {
     capable: true,
@@ -56,13 +75,22 @@ export default function RootLayout({
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
-            __html: JSON.stringify({
-              "@context": "https://schema.org",
-              "@type": "WebSite",
-              name: "KostKita",
-              alternateName: ["KostKita.id", "kostkita.biz.id"],
-              url: "https://kostkita.biz.id",
-            }),
+            __html: JSON.stringify([
+              {
+                "@context": "https://schema.org",
+                "@type": "WebSite",
+                name: "KostKita",
+                alternateName: ["KostKita.id", "kostkita.biz.id"],
+                url: "https://kostkita.biz.id",
+              },
+              {
+                "@context": "https://schema.org",
+                "@type": "Organization",
+                name: "KostKita",
+                url: "https://kostkita.biz.id",
+                logo: "https://kostkita.biz.id/icons/kostkita-logo.png",
+              },
+            ]),
           }}
         />
         <ToastProvider>
