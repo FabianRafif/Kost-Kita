@@ -55,22 +55,22 @@ const MITRA_CATEGORY_META: Record<
   { label: string; shortLabel: string; pillClass: string }
 > = {
   belum_mitra: {
-    label: "Belum Mitra Web/App",
+    label: "Prioritas 1: Belum Mitra Web/App",
     shortLabel: "Belum Mitra",
     pillClass: "border-zinc-300 bg-zinc-50 text-zinc-700",
   },
   hanya_sosmed: {
-    label: "Hanya Sosmed / WA",
+    label: "Prioritas 1: Hanya Sosmed / WA",
     shortLabel: "Hanya Sosmed/WA",
     pillClass: "border-sky-200 bg-sky-50 text-sky-700",
   },
   website_mandiri: {
-    label: "Punya Website Mandiri",
+    label: "Prioritas 2: Punya Website Mandiri",
     shortLabel: "Website Mandiri",
     pillClass: "border-amber-200 bg-amber-50 text-amber-800",
   },
   sudah_mitra_lain: {
-    label: "Sudah Mitra Platform",
+    label: "Prioritas 3: Sudah Mitra Platform",
     shortLabel: "Mitra Platform Lain",
     pillClass: "border-emerald-200 bg-emerald-50 text-emerald-700",
   },
@@ -422,8 +422,8 @@ export default function AdminProspekPage() {
       </div>
 
       {/* Pipeline Summary */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-        {(Object.keys(STATUS_META) as ProspectStatus[]).map((key) => {
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 sm:gap-3">
+        {(Object.keys(STATUS_META) as ProspectStatus[]).map((key, idx) => {
           const count = prospects.filter((p) => p.status === key).length;
           return (
             <button
@@ -431,6 +431,8 @@ export default function AdminProspekPage() {
               type="button"
               onClick={() => setStatusFilter((prev) => (prev === key ? "all" : key))}
               className={`rounded-2xl border p-3.5 text-left transition-colors cursor-pointer ${
+                idx === 4 ? "col-span-2 sm:col-span-1" : ""
+              } ${
                 statusFilter === key
                   ? "border-zinc-900 bg-zinc-900 text-white"
                   : "border-zinc-200 bg-white hover:bg-zinc-50"
@@ -444,8 +446,8 @@ export default function AdminProspekPage() {
       </div>
 
       {/* Filters */}
-      <div className="flex flex-wrap gap-2 items-center">
-        <div className="relative flex-1 min-w-[200px] max-w-sm">
+      <div className="grid grid-cols-2 lg:flex lg:flex-wrap gap-2 items-center">
+        <div className="relative col-span-2 lg:flex-1 lg:min-w-[220px] lg:max-w-sm">
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
           <Input
             placeholder="Cari nama kos, kota, atau nomor WA..."
@@ -457,7 +459,7 @@ export default function AdminProspekPage() {
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="h-10 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700"
+          className="h-10 w-full lg:w-auto min-w-0 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700"
         >
           <option value="all">Semua Status Follow-Up</option>
           {(Object.keys(STATUS_META) as ProspectStatus[]).map((key) => (
@@ -469,9 +471,9 @@ export default function AdminProspekPage() {
         <select
           value={categoryFilter}
           onChange={(e) => setCategoryFilter(e.target.value)}
-          className="h-10 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700"
+          className="h-10 w-full lg:w-auto min-w-0 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700"
         >
-          <option value="all">Semua Kategori Excel</option>
+          <option value="all">Semua Prioritas Excel</option>
           {(Object.keys(MITRA_CATEGORY_META) as Array<Exclude<MitraCategoryValue, "">>).map((key) => (
             <option key={key} value={key}>
               {MITRA_CATEGORY_META[key].label}
@@ -482,7 +484,7 @@ export default function AdminProspekPage() {
           <select
             value={cityFilter}
             onChange={(e) => setCityFilter(e.target.value)}
-            className="h-10 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700"
+            className="h-10 w-full lg:w-auto min-w-0 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700"
           >
             <option value="all">Semua Kota ({availableCities.length})</option>
             {availableCities.map((c) => (
@@ -496,7 +498,9 @@ export default function AdminProspekPage() {
           value={waTemplate}
           onChange={(e) => setWaTemplate(e.target.value as "penawaran" | "followup" | "paket")}
           title="Template Pesan WA 1-Klik"
-          className="h-10 rounded-xl border border-emerald-200 bg-emerald-50/60 px-3 text-xs font-semibold text-emerald-800"
+          className={`h-10 w-full lg:w-auto min-w-0 rounded-xl border border-emerald-200 bg-emerald-50/60 px-3 text-xs font-semibold text-emerald-800 ${
+            availableCities.length === 0 ? "col-span-2 sm:col-span-1" : ""
+          }`}
         >
           <option value="penawaran">Template WA: Penawaran Awal</option>
           <option value="followup">Template WA: Follow-Up</option>
@@ -515,11 +519,11 @@ export default function AdminProspekPage() {
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {filtered.map((p) => (
-            <Card key={p.id} className="p-5 space-y-3">
+            <Card key={p.id} className="p-4 sm:p-5 space-y-3 overflow-hidden">
               <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-base font-bold text-zinc-900">{p.kost_name}</h2>
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                    <h2 className="text-base font-bold text-zinc-900 break-words">{p.kost_name}</h2>
                     <Badge variant={STATUS_META[p.status]?.variant ?? "default"}>
                       {STATUS_META[p.status]?.label ?? p.status}
                     </Badge>
